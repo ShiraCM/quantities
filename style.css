@@ -68,3 +68,11 @@ table.match td:nth-child(1),table.match td:nth-child(2),table.match td:nth-child
 .bname{font-weight:600;word-break:break-all}.bmeta{display:block;color:var(--muted);font-size:.82rem}
 table.match tr.on td{background:#f6f2ec}
 .lkinds{color:var(--muted);font-size:.85rem}
+@media (max-width:640px){
+ table.match{min-width:0}
+ table.match thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ table.match tr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px;padding:8px 6px;border-top:1px solid var(--line)}
+ table.match td{border:0;padding:2px 0;width:auto!important}
+ table.match td:last-child{grid-column:1/-1;padding-top:6px}
+ #layers tr{grid-template-columns:1fr auto}
+}
