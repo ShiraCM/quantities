@@ -23,6 +23,9 @@ a:hover{color:var(--olive-ink)}
 /* top bar and opening */
 .bar{border-bottom:1px solid var(--rule)}
 .bar-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px}
+.brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.badge{font-size:.8rem;color:var(--muted);border-left:1px solid var(--rule-2);padding-left:14px;line-height:1.2}
+.check em{font-style:italic;color:var(--muted)}
 .mark{font-family:var(--display);font-size:1.45rem;color:var(--ink);text-decoration:none;letter-spacing:-.01em;line-height:1}
 .mark span{font-family:var(--body);font-size:.78rem;color:var(--muted);letter-spacing:.02em;margin-left:6px}
 .private{display:flex;align-items:center;gap:8px;margin:0;font-size:.88rem;color:var(--muted)}
@@ -172,6 +175,7 @@ button:active,.dl:active{transform:translateY(1px)}
 @media (max-width:640px){
   .wrap{padding:0 16px}
   .private{display:none}
+  .badge{display:none}
   .hero{padding:44px 0 36px}
   .lede{font-size:1.05rem;margin-bottom:28px}
   .step{padding:22px 18px;border-radius:12px}

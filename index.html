@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body class="busy">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -27,19 +27,19 @@
 
 <header class="bar">
   <div class="wrap bar-in">
-    <a class="mark" href="https://shirasvei.com/">Shira Svei <span>Design Studio</span></a>
-    <p class="private"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Your drawing never leaves your computer</p>
+    <div class="brand"><a class="mark" href="https://shirasvei.com/">Shira Svei <span>Design Studio</span></a><span class="badge">Bill of quantities from your drawing</span></div>
+    <p class="private"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Processed locally—your drawing never leaves your computer</p>
   </div>
 </header>
 
 <section class="hero">
   <div class="wrap">
-    <h1>A bill of quantities, <em>counted from your drawing.</em></h1>
-    <p class="lede">Drop in your DXF and match your symbols once. The tool counts every outlet, light, ceiling and wall, and hands you documents a contractor can price line by line, in English or Hebrew.</p>
+    <h1>A bill of quantities, <em>counted straight from your drawing.</em></h1>
+    <p class="lede">Upload a DXF and map your symbols once. The tool counts every outlet, luminaire, ceiling, and wall—producing clear, line-by-line pricing documents for contractors in English or Hebrew.</p>
     <ul class="outputs" aria-label="What you get">
-      <li><svg class="ic" aria-hidden="true"><use href="#i-sheet"/></svg><span><strong>Excel bill</strong> with chapters, totals and VAT</span></li>
-      <li><svg class="ic" aria-hidden="true"><use href="#i-plan"/></svg><span><strong>PDF with marked plans</strong> showing where each line comes from</span></li>
-      <li><svg class="ic" aria-hidden="true"><use href="#i-rooms"/></svg><span><strong>Plain descriptions</strong> room by room and trade by trade</span></li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-sheet"/></svg><span><strong>Excel schedule</strong> complete with chapters, totals, and VAT</span></li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-plan"/></svg><span><strong>Marked-up PDF plans</strong> tracing every line item back to its location</span></li>
+      <li><svg class="ic" aria-hidden="true"><use href="#i-rooms"/></svg><span><strong>Written scope descriptions</strong> organized room by room and trade by trade</span></li>
     </ul>
   </div>
 </section>
@@ -61,7 +61,7 @@
       <input type="file" id="file" accept=".dxf">
       <svg class="ic big" aria-hidden="true"><use href="#i-upload"/></svg>
       <strong id="fileName">Choose a DXF file</strong>
-      <small id="fileHint">or drag it here. Save as DXF from AutoCAD, CADCraft or any CAD program.</small>
+      <small id="fileHint">or drag it here. Export as DXF from AutoCAD, CADCraft, or any CAD application.</small>
     </label>
     <p class="note" id="scanStatus" role="status" aria-live="polite"></p>
     <div id="match" hidden>
@@ -69,11 +69,11 @@
         <h3>Match your symbols</h3>
         <label class="units">Drawn in<select id="units"><option value="cm">centimetres</option><option value="mm">millimetres</option><option value="m">metres</option></select></label>
       </div>
-      <p class="hint">Tell the tool once what each symbol means. Leave furniture, arrows and title blocks on "Not counted". Your choices are remembered in this browser for your next drawing.</p>
+      <p class="hint">Define what each symbol represents once. Keep furniture, callouts, and title blocks set to "Not counted." Your mappings stay saved in this browser for future drawings.</p>
       <div class="tablewrap"><table class="match" id="blocks">
         <thead><tr><th><span class="sr">Picture</span></th><th>Your symbol</th><th>How many</th><th>What it is</th></tr></thead><tbody></tbody></table></div>
       <h3>Match your layers</h3>
-      <p class="hint">Lengths and areas come from layers: ceilings, LED strips, new walls, rooms. Point the layers you use for these at the right kind. Layers already named the tool's way are read as they are.</p>
+      <p class="hint">Lengths and areas are read from dedicated layers—ceilings, LED strips, new walls, and rooms. Assign your layers to the matching type; layers already using the tool's naming are read automatically.</p>
       <div class="tablewrap"><table class="match" id="layers">
         <thead><tr><th>Your layer</th><th>What's on it</th><th>What it holds</th></tr></thead><tbody></tbody></table></div>
       <div class="row">
@@ -85,28 +85,28 @@
 
   <section class="step" id="step2" data-step="2" aria-labelledby="s2">
     <header class="step-head"><span class="dot" aria-hidden="true">2</span><h2 id="s2">Project details</h2></header>
-    <p class="hint">Printed at the top of every document. All optional.</p>
+    <p class="hint">Printed at the header of every document. All fields are optional.</p>
     <div class="grid">
       <label>Project address<input id="title" placeholder="12 Example Street, City"></label>
       <label>Client<input id="client" placeholder="Family name"></label>
-      <label>Drawing set<input id="drawings" placeholder="D-01 to D-09, rev 0" aria-describedby="drawingsHelp"><small id="drawingsHelp">Which sheets and revision the bill is based on</small></label>
+      <label>Drawing set<input id="drawings" placeholder="D-01 to D-09, rev 0" aria-describedby="drawingsHelp"><small id="drawingsHelp">Sheets and revision covered by this schedule</small></label>
       <label>Date<input id="date"></label>
       <label>Your studio name<input id="studio" placeholder="Shown on the bill"></label>
-      <label>Wall height, m<input id="wall_height" type="number" step="0.01" min="2" max="4" value="2.63" aria-describedby="whHelp"><small id="whHelp">Used to work out new wall areas</small></label>
+      <label>Wall height, m<input id="wall_height" type="number" step="0.01" min="2" max="4" value="2.63" aria-describedby="whHelp"><small id="whHelp">Used to calculate new wall surface areas</small></label>
       <label>VAT %<input id="vat" type="number" step="1" min="0" max="30" value="18"></label>
       <label>Language of the documents<select id="lang"><option value="en">English</option><option value="he">עברית (Hebrew)</option></select></label>
     </div>
     <fieldset class="opts">
       <legend>Also describe the work in plain sentences</legend>
-      <label class="check"><input type="checkbox" id="dRoom" checked><span><strong>Room by room</strong> every trade in each room</span></label>
-      <label class="check"><input type="checkbox" id="dTrade" checked><span><strong>Trade by trade</strong> each trade, room by room</span></label>
-      <p class="hint">Needs a rooms layer: one closed outline per room with its name inside. Without it, everything is listed under "Whole apartment".</p>
+      <label class="check"><input type="checkbox" id="dRoom" checked><span><strong>Room by room</strong> — <em>every trade grouped within each room</em></span></label>
+      <label class="check"><input type="checkbox" id="dTrade" checked><span><strong>Trade by trade</strong> — <em>each trade broken down room by room</em></span></label>
+      <p class="hint">Requires a Rooms layer with one closed boundary per room and the room name inside. Without it, items are grouped under "Whole apartment."</p>
     </fieldset>
   </section>
 
   <section class="step" id="step3" data-step="3" aria-labelledby="s3">
     <header class="step-head"><span class="dot" aria-hidden="true">3</span><h2 id="s3">Lines the drawing can't show</h2><span class="tag">Optional</span></header>
-    <p class="hint">Demolition, kitchen and carpentry, lump sums, the outdoor AC unit: anything that isn't a symbol on the plan. They go into the right chapter, marked "Added" on the bill.</p>
+    <p class="hint">Demolition, millwork and cabinetry, lump sums, or an exterior condenser—anything not placed as a CAD symbol. Entries are filed under their chapter and marked "Added" in the schedule.</p>
     <div class="tablewrap">
       <table id="extras">
         <thead><tr><th>Chapter</th><th>Description</th><th>Location</th><th>Unit</th><th>Qty</th><th>Notes</th><th><span class="sr">Remove</span></th></tr></thead>
@@ -138,8 +138,8 @@
   <details class="rules">
     <summary><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg>How the tool reads a drawing</summary>
     <div class="rules-body">
-      <p><strong>Your own symbols:</strong> anything drawn as a saved symbol (a block) can be matched in step 1, whatever it's called and whatever it looks like. An outlet's height comes from a "+110" written in the symbol or placed next to it on the layer you match to outlet heights; without one it is +45. Lengths and areas come from the layers you match.</p>
-      <p><strong>The studio standard:</strong> drawings made on these layers are read with no matching at all. <a href="starter-template.dxf" download>Download the starter template</a> with every layer and symbol ready to copy.</p>
+      <p><strong>Your own symbols:</strong> any saved symbol (a block) can be mapped in step 1, whatever its name or appearance. An outlet's height comes from a "+110" written in the symbol or placed next to it on the layer you match to outlet heights; without one it is +45. Lengths and areas are read from the layers you assign.</p>
+      <p><strong>The studio standard:</strong> drawings set up on these layers are read without any mapping. <a href="starter-template.dxf" download>Download the starter template</a>, with every layer and symbol ready to use.</p>
       <dl>
         <dt>Elec - outlets</dt><dd>Circle = double outlet. Filled circle = its own circuit. Letter U or W beside it = USB or waterproof. A "+110" text beside it = its height (no text = +45). Square with a letter: G gas, H hood, I intercom, T water heater timer, S Shabbos switch, R shutter ("ALL SHUTTERS" beside it = the all-shutters switch).</dd>
         <dt>Elec - switches</dt><dd>Filled square = a switch position.</dd>
@@ -152,15 +152,15 @@
         <dt>Rooms</dt><dd>One closed outline per room with the room's name written inside it (any language). Freeze it in your sheets so it doesn't print. Used for the room-by-room descriptions.</dd>
         <dt>New walls - exterior / interior</dt><dd>Hatched walls, 20 cm and 10 cm. Floor fill and Balcony tiles: hatched areas. New doors: door swing arcs.</dd>
       </dl>
-      <p class="hint">Labels can be in English or Hebrew (for example CHANNEL DRAIN 60 or תעלת ניקוז 60, 4-WAY or סוללה 4 דרך). Anything on these layers the tool can't recognise is listed on the "Check" sheet of the Excel file, so you can count it by hand.</p>
+      <p class="hint">Labels can be in English or Hebrew (for example CHANNEL DRAIN 60 or תעלת ניקוז 60, 4-WAY or סוללה 4 דרך). Anything on these layers the tool cannot recognise is listed on the "Check" sheet of the Excel schedule, for counting by hand.</p>
     </div>
   </details>
 </main>
 </div>
 
 <footer class="foot">
-  <div class="wrap"><p>Made by <a href="https://shirasvei.com/">Shira Svei Design Studio</a>. Quantities are counted from your drawing; check them on site. The drawings take priority over the bill.</p></div>
+  <div class="wrap"><p>Created by <a href="https://shirasvei.com/">Shira Svei Design Studio</a>. Quantities are derived from the CAD drawing—verify dimensions on site. Drawing files govern over the schedule.</p></div>
 </footer>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

@@ -74,7 +74,7 @@ FIELDS.forEach(f => { $(f).addEventListener('input', save); $(f).addEventListene
 // the drawing
 async function takeFile(file) {
   if (!file) return;
-  if (!/\.dxf$/i.test(file.name)) { $('fileHint').textContent = 'or drag it here. Save as DXF from AutoCAD, CADCraft or any CAD program.'; $('fileName').textContent = 'Please choose a .dxf file (save as DXF from your CAD program)'; return; }
+  if (!/\.dxf$/i.test(file.name)) { $('fileHint').textContent = 'or drag it here. Export as DXF from AutoCAD, CADCraft, or any CAD application.'; $('fileName').textContent = 'Please choose a .dxf file (save as DXF from your CAD program)'; return; }
   dxf = await file.arrayBuffer(); dxfName = file.name;
   $('fileName').textContent = file.name; $('fileHint').textContent = Math.round(file.size / 1024) + ' KB · click or drop to choose another';
   $('drop').classList.add('has'); markDone(1, true); updateBtn();
@@ -173,7 +173,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=14');
+const worker = new Worker('worker.js?v=15');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
@@ -209,7 +209,7 @@ worker.onmessage = (ev) => {
 };
 $('make').onclick = () => {
   if (!dxf) return;
-  $('make').disabled = true; $('results').hidden = true; $('status').textContent = 'Working…';
+  $('make').disabled = true; $('results').hidden = true; $('status').textContent = 'Preparing your documents…';
   document.body.classList.add('busy'); markDone(4, false);
   const P = project(); if (scanned) { keepMap(); P.mapping = mapping(); }
   worker.postMessage({dxf: dxf.slice(0), name: dxfName, extras: rows(), project: P});
