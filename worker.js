@@ -7,7 +7,7 @@ async function boot() {
   await py.loadPackage(['micropip', 'numpy', 'shapely', 'matplotlib', 'pillow', 'fonttools', 'pyparsing', 'typing-extensions']);
   await py.runPythonAsync(`import micropip\nawait micropip.install(['ezdxf==1.4.5', 'fpdf2==2.8.2', 'defusedxml', 'openpyxl', 'python-bidi==0.4.2'])`);
   for (const f of ['measure.py', 'standard.py', 'boq_core.py', 'lang.py', 'describe.py', 'symbols.py']) {
-    const src = await (await fetch('py/' + f + '?v=7')).text();
+    const src = await (await fetch('py/' + f + '?v=8')).text();
     py.FS.writeFile('/home/pyodide/' + f, src);
   }
   await py.runPythonAsync('import sys; sys.path.insert(0, "/home/pyodide"); import boq_core');

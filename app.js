@@ -159,7 +159,7 @@ function printPdf(u) {
 }
 
 // the worker
-const worker = new Worker('worker.js');
+const worker = new Worker('worker.js?v=8');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
