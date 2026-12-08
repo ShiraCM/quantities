@@ -173,7 +173,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=11');
+const worker = new Worker('worker.js?v=12');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
@@ -185,15 +185,15 @@ worker.onmessage = (ev) => {
   else if (m.type === 'done') {
     const base = (project().title || dxfName.replace(/\.dxf$/i, '')).replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '-') + '-bill-of-quantities';
     const XL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', short = base.replace('-bill-of-quantities', '');
-    const docs = [['Bill of quantities, with the marked plans', base, m.pdf, m.xlsx]];
-    if (m.desc.room) docs.push(['Room by room: every trade', short + '-room-by-room', m.desc.room.pdf, m.desc.room.xlsx]);
-    if (m.desc.trade) docs.push(['Trade by trade: room by room', short + '-trade-by-trade', m.desc.trade.pdf, m.desc.trade.xlsx]);
+    const docs = [['Bill of quantities, with the marked plans', base, m.pdf, m.xlsx, 'i-plan']];
+    if (m.desc.room) docs.push(['Room by room: every trade', short + '-room-by-room', m.desc.room.pdf, m.desc.room.xlsx, 'i-rooms']);
+    if (m.desc.trade) docs.push(['Trade by trade: room by room', short + '-trade-by-trade', m.desc.trade.pdf, m.desc.trade.xlsx, 'i-sheet']);
     urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
     const url = (buf, type) => { const u = URL.createObjectURL(new Blob([buf], {type})); urls.push(u); return u; };
     const list = $('docs'); list.textContent = '';
-    for (const [label, name, pdf, xlsx] of docs) {
+    for (const [label, name, pdf, xlsx, icon] of docs) {
       const li = document.createElement('li'), h = document.createElement('span'), row = document.createElement('div');
-      h.className = 'doc-name'; h.textContent = label; row.className = 'row';
+      h.className = 'doc-name'; h.innerHTML = '<span class="doc-ic"><svg class="ic" aria-hidden="true"><use href="#' + icon + '"/></svg></span>'; h.append(label); row.className = 'row';
       const pu = url(pdf, 'application/pdf');
       const link = (text, href, file) => { const x = document.createElement('a'); x.className = 'dl'; x.textContent = text; x.href = href; x.download = file; x.setAttribute('aria-label', text + ': ' + label); return x; };
       const pr = document.createElement('button'); pr.type = 'button'; pr.className = 'dl dl-print'; pr.textContent = 'Print';
@@ -203,7 +203,7 @@ worker.onmessage = (ev) => {
     }
     $('summary').textContent = `${m.stats.drawing} lines counted from the drawing, ${m.stats.added} added by hand.`;
     $('unknown').textContent = m.stats.unknown.length ? 'Not recognised (see the Check sheet): ' + m.stats.unknown.join(', ') : 'Every symbol on the trade layers was recognised.';
-    document.body.classList.remove('busy'); markDone(4, true);
+    document.body.classList.remove('busy'); [2, 3, 4].forEach(n => markDone(n, true));
     $('results').hidden = false; $('status').textContent = 'Done. Your documents are ready.'; $('make').disabled = false; list.querySelector('a').focus();
   }
 };

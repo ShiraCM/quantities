@@ -143,7 +143,7 @@ button:active,.dl:active{transform:translateY(1px)}
 .docs{list-style:none;margin:0 0 14px;padding:0;border-top:1px solid var(--rule)}
 .docs li{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;padding:16px 0;border-bottom:1px solid var(--rule)}
 .doc-name{font-weight:600;font-size:1rem;display:flex;align-items:center;gap:12px}
-.doc-name::before{content:"";width:34px;height:40px;flex:none;border-radius:4px 10px 4px 4px;background:var(--olive-soft);box-shadow:inset 0 0 0 1px rgba(78,90,51,.25)}
+.doc-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--olive-soft);color:var(--olive);flex:none}
 .docs .row{margin:0;gap:8px}
 .dl{background:var(--olive);color:#fff;border:1px solid var(--olive);padding:9px 18px;font-size:.9rem}
 .dl:hover{background:var(--olive-ink);color:#fff}
