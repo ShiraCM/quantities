@@ -74,9 +74,10 @@ FIELDS.forEach(f => { $(f).addEventListener('input', save); $(f).addEventListene
 // the drawing
 async function takeFile(file) {
   if (!file) return;
-  if (!/\.dxf$/i.test(file.name)) { $('fileName').textContent = 'Please choose a .dxf file (save as DXF from your CAD program)'; return; }
+  if (!/\.dxf$/i.test(file.name)) { $('fileHint').textContent = 'or drag it here. Save as DXF from AutoCAD, CADCraft or any CAD program.'; $('fileName').textContent = 'Please choose a .dxf file (save as DXF from your CAD program)'; return; }
   dxf = await file.arrayBuffer(); dxfName = file.name;
-  $('fileName').textContent = file.name + ' · ' + Math.round(file.size / 1024) + ' KB'; updateBtn();
+  $('fileName').textContent = file.name; $('fileHint').textContent = Math.round(file.size / 1024) + ' KB · click or drop to choose another';
+  $('drop').classList.add('has'); markDone(1, true); updateBtn();
   $('match').hidden = true; $('scanStatus').textContent = 'Reading your symbols…';
   worker.postMessage({type: 'scan', dxf: dxf.slice(0)});
 }
@@ -158,16 +159,29 @@ function printPdf(u) {
   if (f.src === u) f.onload(); else f.src = u;
 }
 
+// step progress: a tick on each finished step, and the rail follows the scroll
+function markDone(n, on) {
+  document.querySelector('.step[data-step="' + n + '"]').classList.toggle('done', on);
+  const li = document.querySelector('.rail li[data-for="' + n + '"]'); if (li) li.classList.toggle('done', on);
+}
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    document.querySelectorAll('.rail li').forEach(li => li.classList.toggle('current', li.dataset.for === e.target.dataset.step));
+  }), {rootMargin: '-40% 0px -55% 0px'});
+  document.querySelectorAll('.step').forEach(s => io.observe(s));
+}
+
 // the worker
-const worker = new Worker('worker.js?v=10');
+const worker = new Worker('worker.js?v=11');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
-  if (m.type === 'ready') { ready = true; updateBtn(); }
+  if (m.type === 'ready') { ready = true; document.body.classList.remove('busy'); updateBtn(); }
   else if (m.type === 'scanned') showScan(m.result);
   else if (m.type === 'scan-error') $('scanStatus').textContent = 'Could not read the symbols: ' + m.text;
   else if (m.type === 'progress') $('status').textContent = m.text + '…';
-  else if (m.type === 'error') { $('status').textContent = 'Something went wrong: ' + m.text; $('make').disabled = !dxf || !ready; }
+  else if (m.type === 'error') { document.body.classList.remove('busy'); $('status').textContent = 'Something went wrong: ' + m.text; $('make').disabled = !dxf || !ready; }
   else if (m.type === 'done') {
     const base = (project().title || dxfName.replace(/\.dxf$/i, '')).replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '-') + '-bill-of-quantities';
     const XL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', short = base.replace('-bill-of-quantities', '');
@@ -189,12 +203,14 @@ worker.onmessage = (ev) => {
     }
     $('summary').textContent = `${m.stats.drawing} lines counted from the drawing, ${m.stats.added} added by hand.`;
     $('unknown').textContent = m.stats.unknown.length ? 'Not recognised (see the Check sheet): ' + m.stats.unknown.join(', ') : 'Every symbol on the trade layers was recognised.';
-    $('results').hidden = false; $('status').textContent = 'Done.'; $('make').disabled = false; list.querySelector('a').focus();
+    document.body.classList.remove('busy'); markDone(4, true);
+    $('results').hidden = false; $('status').textContent = 'Done. Your documents are ready.'; $('make').disabled = false; list.querySelector('a').focus();
   }
 };
 $('make').onclick = () => {
   if (!dxf) return;
   $('make').disabled = true; $('results').hidden = true; $('status').textContent = 'Working…';
+  document.body.classList.add('busy'); markDone(4, false);
   const P = project(); if (scanned) { keepMap(); P.mapping = mapping(); }
   worker.postMessage({dxf: dxf.slice(0), name: dxfName, extras: rows(), project: P});
 };
