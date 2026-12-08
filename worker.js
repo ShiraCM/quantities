@@ -1,0 +1,36 @@
+// Runs the counting in the browser. Nothing is uploaded: the drawing stays on this computer.
+importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js');
+let py = null;
+async function boot() {
+  postMessage({ type: 'progress', text: 'Loading the tool (first time takes about half a minute)' });
+  py = await loadPyodide();
+  await py.loadPackage(['micropip', 'numpy', 'shapely', 'matplotlib', 'pillow', 'fonttools', 'pyparsing', 'typing-extensions']);
+  await py.runPythonAsync(`import micropip\nawait micropip.install(['ezdxf==1.4.5', 'fpdf2==2.8.2', 'defusedxml', 'openpyxl', 'python-bidi==0.4.2'])`);
+  for (const f of ['measure.py', 'standard.py', 'boq_core.py', 'lang.py', 'describe.py']) {
+    const src = await (await fetch('py/' + f + '?v=5')).text();
+    py.FS.writeFile('/home/pyodide/' + f, src);
+  }
+  await py.runPythonAsync('import sys; sys.path.insert(0, "/home/pyodide"); import boq_core');
+  postMessage({ type: 'ready' });
+}
+const booting = boot().catch(e => postMessage({ type: 'error', text: 'The tool could not load: ' + e.message }));
+onmessage = async (ev) => {
+  await booting;
+  const { dxf, name, extras, project } = ev.data;
+  try {
+    py.FS.writeFile('/home/pyodide/drawing.dxf', new Uint8Array(dxf));
+    py.globals.set('EXTRAS', py.toPy(extras)); py.globals.set('PROJECT', py.toPy(project));
+    py.globals.set('report', (t) => postMessage({ type: 'progress', text: t }));
+    const res = await py.runPythonAsync(`
+import boq_core
+x, p, st, ds = boq_core.run('/home/pyodide/drawing.dxf', EXTRAS, PROJECT, progress=report)
+(x, p, st, ds)`);
+    const [x, p, st, ds] = res.toJs({ dict_converter: Object.fromEntries });
+    res.destroy();
+    const desc = {}; const bufs = [x.buffer, p.buffer];
+    for (const k in ds) { desc[k] = { pdf: ds[k].pdf.buffer, xlsx: ds[k].xlsx.buffer }; bufs.push(desc[k].pdf, desc[k].xlsx); }
+    postMessage({ type: 'done', xlsx: x.buffer, pdf: p.buffer, desc, stats: st, name }, bufs);
+  } catch (e) {
+    postMessage({ type: 'error', text: String(e.message || e).split('\n').filter(Boolean).slice(-2).join(' ') });
+  }
+};

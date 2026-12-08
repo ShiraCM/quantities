@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill of quantities from your drawing</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Turn a DXF drawing into a bill of quantities for contractors, with plans that mark where every line comes from. Runs in your browser; the drawing is not uploaded.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="kicker">For interior designers</p>
+    <h1>Bill of quantities from your drawing</h1>
+    <p class="lede">Drop in your DXF. You get an Excel bill that contractors price line by line, a PDF with plans that mark where every counted line comes from, and if you like, a room-by-room description of the work. In English or Hebrew. Your drawing stays on your computer: nothing is uploaded.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="step" aria-labelledby="s1">
+    <h2 id="s1"><span>1</span> Your drawing</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".dxf">
+      <strong id="fileName">Choose a DXF file</strong>
+      <small>or drag it here. Save as DXF from AutoCAD, CADCraft or any CAD program.</small>
+    </label>
+  </section>
+
+  <section class="step" aria-labelledby="s2">
+    <h2 id="s2"><span>2</span> Project details</h2>
+    <div class="grid">
+      <label>Project (address)<input id="title" placeholder="12 Example Street, City"></label>
+      <label>Client<input id="client" placeholder="Family name"></label>
+      <label>Drawing set<input id="drawings" placeholder="D-01 to D-09, rev 0"></label>
+      <label>Date<input id="date"></label>
+      <label>Your studio name<input id="studio" placeholder="Shown on the bill"></label>
+      <label>Wall height, m<input id="wall_height" type="number" step="0.01" min="2" max="4" value="2.63"></label>
+      <label>VAT %<input id="vat" type="number" step="1" min="0" max="30" value="18"></label>
+      <label>Language of the documents<select id="lang"><option value="en">English</option><option value="he">עברית (Hebrew)</option></select></label>
+    </div>
+    <fieldset class="opts">
+      <legend>Also describe the work, in plain sentences</legend>
+      <label class="check"><input type="checkbox" id="dRoom" checked> Room by room: every trade in each room</label>
+      <label class="check"><input type="checkbox" id="dTrade" checked> Trade by trade: each trade, room by room</label>
+      <p class="hint">Needs a "Rooms" layer: one closed outline per room with its name inside (see the rules below). Without it, everything is listed under "Whole apartment".</p>
+    </fieldset>
+  </section>
+
+  <section class="step" aria-labelledby="s3">
+    <h2 id="s3"><span>3</span> Lines the drawing can't show</h2>
+    <p class="hint">Demolition, kitchen and carpentry, lump sums, the outdoor AC unit: anything that isn't a symbol on the plan. They are added to the right chapter and marked "Added" on the bill.</p>
+    <div class="tablewrap">
+      <table id="extras">
+        <thead><tr><th>Chapter</th><th>Description</th><th>Location</th><th>Unit</th><th>Qty</th><th>Notes</th><th><span class="sr">Remove</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button type="button" class="ghost" id="addRow">Add a line</button>
+      <label class="ghost btnlike">Load a saved list (CSV)<input type="file" id="csvIn" accept=".csv" hidden></label>
+      <button type="button" class="ghost" id="csvOut">Save this list (CSV)</button>
+    </div>
+  </section>
+
+  <section class="step go" aria-labelledby="s4">
+    <h2 id="s4"><span>4</span> Make the bill</h2>
+    <button type="button" id="make" disabled>Make the bill</button>
+    <p id="status" role="status" aria-live="polite">Loading the tool…</p>
+    <div id="results" hidden>
+      <p id="summary"></p>
+      <ul class="docs" id="docs"></ul>
+      <iframe id="printer" title="Print preview" hidden></iframe>
+      <p class="hint" id="unknown"></p>
+    </div>
+  </section>
+
+  <section class="rules" aria-labelledby="rules">
+    <h2 id="rules">How to draw so it counts</h2>
+    <p>The tool reads layers and symbols, so it works when the drawing follows these rules. <a href="starter-template.dxf" download>Download the starter template</a>: it has every layer and symbol ready to copy.</p>
+    <dl>
+      <dt>Elec - outlets</dt><dd>Circle = double outlet. Filled circle = its own circuit. Letter U or W beside it = USB or waterproof. A "+110" text beside it = its height (no text = +45). Square with a letter: G gas, H hood, I intercom, T water heater timer, S Shabbos switch, R shutter ("ALL SHUTTERS" beside it = the all-shutters switch).</dd>
+      <dt>Elec - switches</dt><dd>Filled square = a switch position.</dd>
+      <dt>Elec - lights</dt><dd>Circle with a cross = ceiling light. Filled circle = pendant. Small circle = spot; two rings = waterproof spot. Arc = wall light. Small filled rectangle = night light. Circle with M or F = motion sensor or fan.</dd>
+      <dt>Elec - LED, Elec - linear</dt><dd>LED strips and line lights, measured in metres. An LED that runs along a ceiling edge counts as a light gap.</dd>
+      <dt>Elec - smart</dt><dd>Letter codes: K keypad, SD smoke, HD heat, LS leak, GD gas, AP Wi-Fi, CAM camera, SL smart lock, DC door contact, P panic button.</dd>
+      <dt>Elec - HVAC, Ceiling - access</dt><dd>"AC" = indoor unit, "C" = controller, thin box = supply slot or grille. 60x60 square on Ceiling - access = return grille.</dd>
+      <dt>Plumbing - tags, Plumbing - drain</dt><dd>A number = a fixture point. "3-WAY" or "4-WAY" = concealed mixer. "CHANNEL DRAIN 60/100/120" = channel drain.</dd>
+      <dt>Ceiling - gypsum, Ceiling - tags</dt><dd>One closed outline per ceiling zone, with its height ("+235") inside it.</dd>
+      <dt>Rooms</dt><dd>One closed outline per room with the room's name written inside it (any language). Freeze it in your sheets so it doesn't print. Used for the room-by-room descriptions.</dd>
+      <dt>New walls - exterior / interior</dt><dd>Hatched walls, 20 cm and 10 cm. Floor fill and Balcony tiles: hatched areas. New doors: door swing arcs.</dd>
+    </dl>
+    <p class="hint">Drawn in cm. Labels can be in English or Hebrew (for example CHANNEL DRAIN 60 or תעלת ניקוז 60, 4-WAY or סוללה 4 דרך). Anything on these layers that the tool can't recognise is listed on the "Check" sheet of the Excel file, so you can count it by hand.</p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Made by <a href="https://shirasvei.com/">Shira Svei Design Studio</a>. Quantities are counted from your drawing; check them on site. The drawings take priority over the bill.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

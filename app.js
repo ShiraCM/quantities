@@ -1,0 +1,132 @@
+const CH = {1:'General and site',2:'Demolition',3:'Construction',4:'Plumbing',5:'Electrical',6:'Smart home and security',7:'Air conditioning',8:'Gypsum ceilings',9:'Carpentry and kitchen',10:'Electric shutters'};
+const UNITS = ['LS','unit','set','m','m²','point','circuit'];
+const STARTER = [
+  [1,'Protect floors, doors, windows and the building stairwell for the whole job','Whole apartment','LS',1,''],
+  [1,'Debris removal to an approved dump, including bags or a container','Whole apartment','LS',1,''],
+  [1,'Final cleaning before handover','Whole apartment','LS',1,''],
+  [3,'Plaster repairs and paint, walls and ceilings','Whole apartment','LS',1,''],
+  [7,'Outdoor AC unit','Location to check','unit',1,'Size by the AC contractor'],
+];
+const $ = (id) => document.getElementById(id);
+const tbody = document.querySelector('#extras tbody');
+const FIELDS = ['title','client','drawings','date','studio','wall_height','vat','lang'];
+let dxf = null, dxfName = '', ready = false;
+
+function addRow(r = [1,'','','unit',1,'']) {
+  const tr = document.createElement('tr');
+  const sel = (opts, v, lab) => `<select aria-label="${lab}">${opts.map(([k,t]) => `<option value="${k}"${String(k)===String(v)?' selected':''}>${t}</option>`).join('')}</select>`;
+  const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  tr.innerHTML = `<td>${sel(Object.entries(CH).map(([k,t]) => [k, k+'. '+t]), r[0], 'Chapter')}</td>
+    <td><input aria-label="Description" value="${esc(r[1])}"></td><td><input aria-label="Location" value="${esc(r[2])}"></td>
+    <td>${sel(UNITS.map(u => [u,u]), r[3], 'Unit')}</td><td><input aria-label="Quantity" type="number" step="any" min="0" value="${esc(r[4])}"></td>
+    <td><input aria-label="Notes" value="${esc(r[5])}"></td><td><button type="button" class="x" aria-label="Remove this line" title="Remove">×</button></td>`;
+  tr.querySelector('.x').onclick = () => { tr.remove(); save(); };
+  tr.addEventListener('input', save); tr.addEventListener('change', save);
+  tbody.appendChild(tr);
+}
+function rows() {
+  return [...tbody.rows].map(tr => { const v = [...tr.querySelectorAll('input,select')].map(e => e.value);
+    return {chapter: v[0], description: v[1], location: v[2], unit: v[3], qty: v[4], notes: v[5]}; });
+}
+function project() {
+  const p = {}; FIELDS.forEach(f => p[f] = $(f).value.trim());
+  p.wall_height = parseFloat(p.wall_height) || 2.63; p.vat = (parseFloat(p.vat) || 0) / 100;
+  p.describe = [...($('dRoom').checked ? ['room'] : []), ...($('dTrade').checked ? ['trade'] : [])]; return p;
+}
+function save() {
+  try { localStorage.setItem('boq', JSON.stringify({p: Object.fromEntries(FIELDS.map(f => [f, $(f).value])), x: rows()})); } catch (e) {}
+}
+function load() {
+  let s = null; try { s = JSON.parse(localStorage.getItem('boq')); } catch (e) {}
+  if (s && s.p) FIELDS.forEach(f => { if (s.p[f] != null && s.p[f] !== '') $(f).value = s.p[f]; });
+  if (!$('date').value) $('date').value = new Date().toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'});
+  (s && s.x && s.x.length ? s.x.map(r => [r.chapter,r.description,r.location,r.unit,r.qty,r.notes]) : STARTER).forEach(addRow);
+}
+// CSV in and out (opens in Excel)
+function csvParse(t) {
+  const out = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"' && t[i+1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i+1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; }
+    else f += c; }
+  if (f || row.length) { row.push(f); out.push(row); }
+  return out.filter(r => r.some(x => x.trim()));
+}
+$('csvIn').onchange = async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const data = csvParse((await file.text()).replace(/^﻿/, ''));
+  const head = data[0].map(h => h.trim().toLowerCase()); const ix = (n) => head.indexOf(n);
+  if (ix('description') < 0) { alert('This CSV has no "description" column.'); return; }
+  tbody.innerHTML = '';
+  data.slice(1).forEach(r => addRow([r[ix('chapter')], r[ix('description')], r[ix('location')] || '', r[ix('unit')] || 'unit', r[ix('qty')] || 1, r[ix('notes')] || '']));
+  save(); e.target.value = '';
+};
+$('csvOut').onclick = () => {
+  const q = (s) => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : String(s ?? '');
+  const t = 'chapter,description,location,unit,qty,notes\n' + rows().map(r => [r.chapter,r.description,r.location,r.unit,r.qty,r.notes].map(q).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + t], {type: 'text/csv'}));
+  a.download = 'added-lines.csv'; a.click();
+};
+$('addRow').onclick = () => { addRow(); save(); tbody.lastElementChild.querySelector('input').focus(); };
+FIELDS.forEach(f => { $(f).addEventListener('input', save); $(f).addEventListener('change', save); });
+
+// the drawing
+async function takeFile(file) {
+  if (!file) return;
+  if (!/\.dxf$/i.test(file.name)) { $('fileName').textContent = 'Please choose a .dxf file (save as DXF from your CAD program)'; return; }
+  dxf = await file.arrayBuffer(); dxfName = file.name;
+  $('fileName').textContent = file.name + ' · ' + Math.round(file.size / 1024) + ' KB'; updateBtn();
+}
+$('file').onchange = (e) => takeFile(e.target.files[0]);
+const drop = $('drop');
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => takeFile(e.dataTransfer.files[0]));
+
+// printing: load the PDF in a hidden frame and open the print dialog; if the browser blocks that, open it in a new tab
+let urls = [];
+function printPdf(u) {
+  const f = $('printer');
+  f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(u, '_blank'); } };
+  if (f.src === u) f.onload(); else f.src = u;
+}
+
+// the worker
+const worker = new Worker('worker.js');
+function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
+worker.onmessage = (ev) => {
+  const m = ev.data;
+  if (m.type === 'ready') { ready = true; updateBtn(); }
+  else if (m.type === 'progress') $('status').textContent = m.text + '…';
+  else if (m.type === 'error') { $('status').textContent = 'Something went wrong: ' + m.text; $('make').disabled = !dxf || !ready; }
+  else if (m.type === 'done') {
+    const base = (project().title || dxfName.replace(/\.dxf$/i, '')).replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '-') + '-bill-of-quantities';
+    const XL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', short = base.replace('-bill-of-quantities', '');
+    const docs = [['Bill of quantities, with the marked plans', base, m.pdf, m.xlsx]];
+    if (m.desc.room) docs.push(['Room by room: every trade', short + '-room-by-room', m.desc.room.pdf, m.desc.room.xlsx]);
+    if (m.desc.trade) docs.push(['Trade by trade: room by room', short + '-trade-by-trade', m.desc.trade.pdf, m.desc.trade.xlsx]);
+    urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+    const url = (buf, type) => { const u = URL.createObjectURL(new Blob([buf], {type})); urls.push(u); return u; };
+    const list = $('docs'); list.textContent = '';
+    for (const [label, name, pdf, xlsx] of docs) {
+      const li = document.createElement('li'), h = document.createElement('span'), row = document.createElement('div');
+      h.className = 'doc-name'; h.textContent = label; row.className = 'row';
+      const pu = url(pdf, 'application/pdf');
+      const link = (text, href, file) => { const x = document.createElement('a'); x.className = 'dl'; x.textContent = text; x.href = href; x.download = file; x.setAttribute('aria-label', text + ': ' + label); return x; };
+      const pr = document.createElement('button'); pr.type = 'button'; pr.className = 'dl dl-print'; pr.textContent = 'Print';
+      pr.setAttribute('aria-label', 'Print: ' + label); pr.onclick = () => printPdf(pu);
+      row.append(link('Save as PDF', pu, name + '.pdf'), link('Save as Excel', url(xlsx, XL), name + '.xlsx'), pr);
+      li.append(h, row); list.append(li);
+    }
+    $('summary').textContent = `${m.stats.drawing} lines counted from the drawing, ${m.stats.added} added by hand.`;
+    $('unknown').textContent = m.stats.unknown.length ? 'Not recognised (see the Check sheet): ' + m.stats.unknown.join(', ') : 'Every symbol on the trade layers was recognised.';
+    $('results').hidden = false; $('status').textContent = 'Done.'; $('make').disabled = false; list.querySelector('a').focus();
+  }
+};
+$('make').onclick = () => {
+  if (!dxf) return;
+  $('make').disabled = true; $('results').hidden = true; $('status').textContent = 'Working…';
+  worker.postMessage({dxf: dxf.slice(0), name: dxfName, extras: rows(), project: project()});
+};
+load();
