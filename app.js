@@ -116,8 +116,9 @@ function showScan(r) {
   const lb = $('layers').tBodies[0]; lb.innerHTML = '';
   for (const l of r.layers.filter(l => !l.standard)) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="bname"></td><td class="bmeta"></td><td><select></select></td>`;
-    tr.cells[0].textContent = l.name; tr.cells[1].textContent = l.kinds;
+    tr.innerHTML = `<td class="bname"></td><td class="lkinds"></td><td><select></select></td>`;
+    tr.cells[0].textContent = l.name;
+    tr.cells[1].textContent = l.kinds.replace(/lwpolyline|polyline/g, 'polylines').replace(/insert/g, 'symbols').replace(/\b1 (\w+?)s\b/g, '1 $1');
     const sel = tr.querySelector('select'); sel.innerHTML = lopts; sel.dataset.name = l.name;
     sel.setAttribute('aria-label', 'What layer ' + l.name + ' holds');
     sel.value = l.name in L ? L[l.name] : l.guess; tr.classList.toggle('on', !!sel.value);

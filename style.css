@@ -67,3 +67,4 @@ table.match td:nth-child(1),table.match td:nth-child(2),table.match td:nth-child
 #blocks td:last-child,#layers td:last-child{width:46%}
 .bname{font-weight:600;word-break:break-all}.bmeta{display:block;color:var(--muted);font-size:.82rem}
 table.match tr.on td{background:#f6f2ec}
+.lkinds{color:var(--muted);font-size:.85rem}

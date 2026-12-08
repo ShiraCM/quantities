@@ -100,7 +100,8 @@ def _paths(entities, depth=0):
                 l2, t2 = _paths(list(e.virtual_entities()), depth + 1); lines += l2; texts += t2
             elif t in ('TEXT', 'MTEXT', 'ATTDEF'):
                 s = e.plain_text() if t == 'MTEXT' else e.dxf.get('text', '') if t == 'TEXT' else e.dxf.get('tag', '')
-                ins = e.dxf.insert; texts.append((s.strip()[:6], ins.x, ins.y, e.dxf.get('height', e.dxf.get('char_height', 1))))
+                ins = e.dxf.insert; h = e.dxf.get('char_height', 1) if t == 'MTEXT' else e.dxf.get('height', 1)
+                texts.append((s.strip()[:6], ins.x, ins.y, h))
             elif t == 'HATCH':
                 for p in P.from_hatch(e): lines.append([(v.x, v.y) for v in p.flattening(0.05)])
             elif t in ('LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE', 'SOLID'):
