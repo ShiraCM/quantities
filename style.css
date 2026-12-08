@@ -76,3 +76,4 @@ table.match tr.on td{background:#f6f2ec}
  table.match td:last-child{grid-column:1/-1;padding-top:6px}
  #layers tr{grid-template-columns:1fr auto}
 }
+@media (max-width:640px){table.match tr.on{background:#f6f2ec}table.match tr.on td{background:none}}
