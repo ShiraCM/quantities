@@ -74,7 +74,7 @@ label{display:flex;flex-direction:column;gap:6px;font-size:.88rem;font-weight:50
 label small{font-weight:400;color:var(--muted);font-size:.8rem;line-height:1.35}
 input,select{font:inherit;font-size:.98rem;font-weight:400;color:var(--ink);border:1px solid var(--rule-2);border-radius:var(--r-s);padding:10px 12px;min-height:46px;background:#fff;width:100%;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
 select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%235C5E55' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
-input::placeholder{color:#8A8C82}
+input::placeholder{color:#6E7067}
 input:hover,select:hover{border-color:#A9A597}
 input:focus-visible,select:focus-visible{outline:none;border-color:var(--olive);box-shadow:0 0 0 3px rgba(78,90,51,.22)}
 button:focus-visible,a:focus-visible,.btnlike:focus-within,summary:focus-visible{outline:3px solid var(--olive);outline-offset:3px}
