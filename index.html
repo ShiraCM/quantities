@@ -13,7 +13,7 @@
   <div class="wrap">
     <p class="kicker">For interior designers</p>
     <h1>Bill of quantities from your drawing</h1>
-    <p class="lede">Drop in your DXF. You get an Excel bill that contractors price line by line, a PDF with plans that mark where every counted line comes from, and if you like, a room-by-room description of the work. In English or Hebrew. Your drawing stays on your computer: nothing is uploaded.</p>
+    <p class="lede">Drop in your DXF and match your own symbols once. You get an Excel bill that contractors price line by line, a PDF with plans that mark where every counted line comes from, and if you like, a room-by-room description of the work. In English or Hebrew. Your drawing stays on your computer: nothing is uploaded.</p>
   </div>
 </header>
 
@@ -25,6 +25,22 @@
       <strong id="fileName">Choose a DXF file</strong>
       <small>or drag it here. Save as DXF from AutoCAD, CADCraft or any CAD program.</small>
     </label>
+    <p class="hint" id="scanStatus" role="status" aria-live="polite"></p>
+    <div id="match" hidden>
+      <h3>Match your symbols</h3>
+      <p class="hint">Tell the tool once what each of your symbols means. Leave a symbol on "Not counted" (furniture, arrows, title blocks). Your choices are kept in this browser for your next drawing, and you can save them as a file to use on another computer.</p>
+      <label class="units">Your drawing is in<select id="units"><option value="cm">centimetres</option><option value="mm">millimetres</option><option value="m">metres</option></select></label>
+      <div class="tablewrap"><table class="match" id="blocks">
+        <thead><tr><th><span class="sr">Picture</span></th><th>Your symbol</th><th>How many</th><th>What it is</th></tr></thead><tbody></tbody></table></div>
+      <h3>Match your layers</h3>
+      <p class="hint">Lengths and areas come from layers: ceilings, LED strips, new walls, rooms. Point the layers you use for these at the right kind. Layers already named the tool's way are read as they are.</p>
+      <div class="tablewrap"><table class="match" id="layers">
+        <thead><tr><th>Your layer</th><th>What's on it</th><th>What it holds</th></tr></thead><tbody></tbody></table></div>
+      <div class="row">
+        <button type="button" class="ghost" id="mapOut">Save my matches (file)</button>
+        <label class="ghost btnlike">Load matches from a file<input type="file" id="mapIn" accept=".json" hidden></label>
+      </div>
+    </div>
   </section>
 
   <section class="step" aria-labelledby="s2">
@@ -43,7 +59,7 @@
       <legend>Also describe the work, in plain sentences</legend>
       <label class="check"><input type="checkbox" id="dRoom" checked> Room by room: every trade in each room</label>
       <label class="check"><input type="checkbox" id="dTrade" checked> Trade by trade: each trade, room by room</label>
-      <p class="hint">Needs a "Rooms" layer: one closed outline per room with its name inside (see the rules below). Without it, everything is listed under "Whole apartment".</p>
+      <p class="hint">Needs a "Rooms" layer (or your own rooms layer, matched in step 1): one closed outline per room with its name inside (see the rules below). Without it, everything is listed under "Whole apartment".</p>
     </fieldset>
   </section>
 
@@ -77,6 +93,7 @@
 
   <section class="rules" aria-labelledby="rules">
     <h2 id="rules">How to draw so it counts</h2>
+    <p><strong>Using your own symbols:</strong> anything you draw as a saved symbol (a block) can be matched in step 1, whatever it's called and whatever it looks like. An outlet's height comes from a "+110" written in the symbol or placed next to it on the layer you match to outlet heights; without one it is +45. Lengths and areas (ceilings, LED strips, new walls, floors) come from the layers you match. Anything else follows the rules below.</p>
     <p>The tool reads layers and symbols, so it works when the drawing follows these rules. <a href="starter-template.dxf" download>Download the starter template</a>: it has every layer and symbol ready to copy.</p>
     <dl>
       <dt>Elec - outlets</dt><dd>Circle = double outlet. Filled circle = its own circuit. Letter U or W beside it = USB or waterproof. A "+110" text beside it = its height (no text = +45). Square with a letter: G gas, H hood, I intercom, T water heater timer, S Shabbos switch, R shutter ("ALL SHUTTERS" beside it = the all-shutters switch).</dd>

@@ -142,7 +142,7 @@ def plan_images(F, lines, dpi=170, progress=None):
     from ezdxf.addons.drawing.config import Configuration, ColorPolicy, HatchPolicy, LineweightPolicy
     from ezdxf import bbox
     base_ents = [x for x in F.m if x.dxf.layer in ('walls', 'New walls')] or [x for x in F.m if x.dxf.layer in BASE_LAYERS]
-    ext = bbox.extents(base_ents)
+    ext = bbox.extents(base_ents) if base_ents else bbox.extents(F.m)
     x0, y0, x1, y1 = ext.extmin.x - 40, ext.extmin.y - 40, ext.extmax.x + 40, ext.extmax.y + 40
     cfg = Configuration(color_policy=ColorPolicy.CUSTOM, custom_fg_color='#c8c8c8', hatch_policy=HatchPolicy.SHOW_OUTLINE,
                         lineweight_policy=LineweightPolicy.RELATIVE, lineweight_scaling=0.4)
@@ -263,7 +263,7 @@ def write_pdf(lines, P, plans):
 def run(dxf_path, extras, P, progress=None, plans=True):
     from measure import Finder
     if progress: progress('Reading the drawing')
-    F = Finder(dxf_path); found = F.run(P.get('wall_height', 2.63) * 100)
+    F = Finder(dxf_path, P.get('mapping')); found = F.run(P.get('wall_height', 2.63) * 100)
     lines, unknown = build_lines(found, extras, P)
     if progress: progress('Writing the Excel file')
     xlsx = write_xlsx(lines, unknown, P, os.path.basename(dxf_path))

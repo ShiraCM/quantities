@@ -57,6 +57,7 @@ RULES = [
  ('ac_return', 7, 'Return grille 60x60 under the unit, opens for service', 'unit', ''),
  ('ac_controller', 7, 'Wall controller', 'unit', ''),
  ('ceiling+*', 8, 'Gypsum ceiling +{h}', 'm²', 'Moisture-resistant (green) board in wet rooms'),
+ ('ceiling', 8, 'Gypsum ceiling', 'm²', 'Heights as marked on D-05; moisture-resistant (green) board in wet rooms'),
  ('led_gap@gap', 8, 'Light gap 6 cm between the gypsum and the wall, for the hidden LED', 'm', ''),
  ('line_light@recess', 8, 'Recess for the flush line light profile', 'm', ''),
  ('box:R@shutter', 10, 'Electric shutter: motor, box and slats', 'unit', 'Sizes on site'),

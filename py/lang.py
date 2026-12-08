@@ -40,7 +40,7 @@ HE = {
  'Smart lock on the front door': 'מנעול חכם בדלת הכניסה', 'Door contact (alarm)': 'מגע דלת (אזעקה)', 'Panic button': 'לחצן מצוקה',
  'Hidden ducted indoor unit': 'יחידה פנימית מוסתרת בתקרה', 'Supply slot or grille in the gypsum': 'סלוט או גריל אספקה בגבס',
  'Return grille 60x60 under the unit, opens for service': 'גריל יניקה 60x60 מתחת ליחידה, נפתח לשירות', 'Wall controller': 'שלט קיר',
- 'Gypsum ceiling +{h}': 'תקרת גבס +{h}',
+ 'Gypsum ceiling +{h}': 'תקרת גבס +{h}', 'Gypsum ceiling': 'תקרת גבס', 'Heights as marked on D-05; moisture-resistant (green) board in wet rooms': 'גבהים לפי D-05; לוח עמיד מים (ירוק) בחדרים רטובים',
  'Light gap 6 cm between the gypsum and the wall, for the hidden LED': 'מרווח אור 6 ס"מ בין הגבס לקיר, ללד הנסתר',
  'Recess for the flush line light profile': 'שקע לפרופיל פס התאורה', 'Electric shutter: motor, box and slats': 'תריס חשמלי: מנוע, ארגז ושלבים',
  # rule notes

@@ -38,8 +38,8 @@ def hatch_area(e):
 def d(a, b): return math.hypot(a[0] - b[0], a[1] - b[1])
 
 class Finder:
-    def __init__(self, path):
-        self.doc = ezdxf.readfile(path); self.m = self.doc.modelspace()
+    def __init__(self, path, mapping=None):
+        self.doc = ezdxf.readfile(path); self.m = self.doc.modelspace(); self.mapping = mapping
         self.found = defaultdict(lambda: {'qty': 0.0, 'pos': []})
         self.unmatched = []   # (layer, what, pos) things on trade layers the rules did not recognise
 
@@ -115,6 +115,10 @@ class Finder:
             # a light-gap LED runs along the edge of a gypsum zone for most of its length
             gap = any(ls.intersection(r.buffer(10)).length >= 0.6 * ls.length for r in rings)
             self.add('led_gap' if gap else 'led_joinery', L, ctr(pl), pts(pl))
+        for ln in self.q('Elec - LED', 'LINE'):
+            a, b = tuple(ln.dxf.start)[:2], tuple(ln.dxf.end)[:2]; ls = LineString([a, b])
+            gap = any(ls.intersection(r.buffer(10)).length >= 0.6 * ls.length for r in rings)
+            self.add('led_gap' if gap else 'led_joinery', ls.length / 100, ctr(ln), [a, b])
         for ln in self.q('Elec - linear', 'LINE'):
             self.add('line_light', ln.dxf.start.distance(ln.dxf.end) / 100, ctr(ln), [tuple(ln.dxf.start)[:2], tuple(ln.dxf.end)[:2]])
 
@@ -153,8 +157,9 @@ class Finder:
         for pl in self.q('Ceiling - gypsum', 'LWPOLYLINE'):
             pg = Polygon(pts(pl)); polys.append(pg)
             inside = [t for t, p in tags if pg.contains(Point(p))]
-            if not inside:
+            if not inside and tags:
                 inside = [min(tags, key=lambda tp: pg.distance(Point(tp[1])))[0]]
+            if not inside: inside = ['']   # no height labels in the drawing
             c = pg.representative_point()
             self.add('ceiling' + inside[0], pg.area / 1e4, (c.x, c.y), list(pg.exterior.coords))
         return polys
@@ -177,6 +182,8 @@ class Finder:
         for t, p in self.texts('New window'): self.add('window_new', 1, p)
 
     def run(self, wall_height=263):
+        if self.mapping:
+            import symbols; symbols.apply(self, self.mapping)
         self.outlets(); self.switches(); self.lights(); self.hvac(); self.smart(); self.plumbing()
         polys = self.ceilings(); self.led(polys); self.building(wall_height)
         return self.found

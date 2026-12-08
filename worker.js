@@ -6,8 +6,8 @@ async function boot() {
   py = await loadPyodide();
   await py.loadPackage(['micropip', 'numpy', 'shapely', 'matplotlib', 'pillow', 'fonttools', 'pyparsing', 'typing-extensions']);
   await py.runPythonAsync(`import micropip\nawait micropip.install(['ezdxf==1.4.5', 'fpdf2==2.8.2', 'defusedxml', 'openpyxl', 'python-bidi==0.4.2'])`);
-  for (const f of ['measure.py', 'standard.py', 'boq_core.py', 'lang.py', 'describe.py']) {
-    const src = await (await fetch('py/' + f + '?v=5')).text();
+  for (const f of ['measure.py', 'standard.py', 'boq_core.py', 'lang.py', 'describe.py', 'symbols.py']) {
+    const src = await (await fetch('py/' + f + '?v=6')).text();
     py.FS.writeFile('/home/pyodide/' + f, src);
   }
   await py.runPythonAsync('import sys; sys.path.insert(0, "/home/pyodide"); import boq_core');
@@ -16,6 +16,14 @@ async function boot() {
 const booting = boot().catch(e => postMessage({ type: 'error', text: 'The tool could not load: ' + e.message }));
 onmessage = async (ev) => {
   await booting;
+  if (ev.data.type === 'scan') {
+    try {
+      py.FS.writeFile('/home/pyodide/scan.dxf', new Uint8Array(ev.data.dxf));
+      const r = await py.runPythonAsync('import symbols, json; json.dumps(symbols.scan("/home/pyodide/scan.dxf"))');
+      postMessage({ type: 'scanned', result: JSON.parse(r) });
+    } catch (e) { postMessage({ type: 'scan-error', text: String(e.message || e).split('\n').filter(Boolean).slice(-1)[0] }); }
+    return;
+  }
   const { dxf, name, extras, project } = ev.data;
   try {
     py.FS.writeFile('/home/pyodide/drawing.dxf', new Uint8Array(dxf));

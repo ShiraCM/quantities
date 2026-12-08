@@ -58,3 +58,12 @@ a{color:var(--accent-2)}
 .dl-print{background:transparent;color:var(--accent-2);border:1px solid var(--accent-2)}
 .dl:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 #printer{position:absolute;width:0;height:0;border:0;visibility:hidden}
+h3{font-size:1.02rem;margin:22px 0 6px}
+.units{max-width:260px;margin:0 0 12px}
+table.match{min-width:560px}
+table.match td{vertical-align:middle;padding:6px 8px}
+table.match td:nth-child(1),table.match td:nth-child(2),table.match td:nth-child(3),table.match td:nth-child(4){width:auto}
+#blocks td:first-child{width:56px;color:var(--ink)}#blocks td:nth-child(3){width:90px}
+#blocks td:last-child,#layers td:last-child{width:46%}
+.bname{font-weight:600;word-break:break-all}.bmeta{display:block;color:var(--muted);font-size:.82rem}
+table.match tr.on td{background:#f6f2ec}

@@ -77,7 +77,72 @@ async function takeFile(file) {
   if (!/\.dxf$/i.test(file.name)) { $('fileName').textContent = 'Please choose a .dxf file (save as DXF from your CAD program)'; return; }
   dxf = await file.arrayBuffer(); dxfName = file.name;
   $('fileName').textContent = file.name + ' · ' + Math.round(file.size / 1024) + ' KB'; updateBtn();
+  $('match').hidden = true; $('scanStatus').textContent = 'Reading your symbols…';
+  worker.postMessage({type: 'scan', dxf: dxf.slice(0)});
 }
+
+// matching the designer's own symbols and layers (kept in this browser, and as a file)
+let scanned = null;
+function savedMap() { try { return JSON.parse(localStorage.getItem('boq-symbols')) || {}; } catch (e) { return {}; } }
+function mapping() {
+  const M = savedMap(); M.blocks = M.blocks || {}; M.layers = M.layers || {};
+  if (!scanned) return M;
+  M.units = $('units').value;
+  document.querySelectorAll('#blocks select').forEach(s => { M.blocks[s.dataset.name] = s.value; });
+  document.querySelectorAll('#layers select').forEach(s => { M.layers[s.dataset.name] = s.value; });
+  return M;
+}
+function keepMap() { try { localStorage.setItem('boq-symbols', JSON.stringify(mapping())); } catch (e) {} }
+function showScan(r) {
+  scanned = r; const M = savedMap(), B = M.blocks || {}, L = M.layers || {};
+  $('units').value = r.units || M.units || 'cm';
+  if (!['cm','mm','m'].includes($('units').value)) $('units').value = 'cm';
+  const groups = {}; r.choices.forEach(c => (groups[c.group] = groups[c.group] || []).push(c));
+  const opts = '<option value="">Not counted</option>' + Object.entries(groups).map(([g, cs]) =>
+    `<optgroup label="${g}">${cs.map(c => `<option value="${c.key}">${c.label.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</option>`).join('')}</optgroup>`).join('');
+  const tb = $('blocks').tBodies[0]; tb.innerHTML = '';
+  for (const b of r.blocks) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${b.svg}</td><td><span class="bname"></span><span class="bmeta"></span></td><td>${b.count}</td><td><select></select></td>`;
+    tr.querySelector('.bname').textContent = b.name; tr.querySelector('.bmeta').textContent = 'on layer ' + b.layer;
+    const sel = tr.querySelector('select'); sel.innerHTML = opts; sel.dataset.name = b.name;
+    sel.setAttribute('aria-label', 'What ' + b.name + ' is');
+    sel.value = b.name in B ? B[b.name] : b.guess; tr.classList.toggle('on', !!sel.value);
+    sel.onchange = () => { tr.classList.toggle('on', !!sel.value); keepMap(); };
+    tb.append(tr);
+  }
+  if (!r.blocks.length) tb.innerHTML = '<tr><td colspan="4" class="hint">This drawing has no saved symbols (blocks). Symbols drawn the tool\'s way, on its layers, are still counted.</td></tr>';
+  const lopts = '<option value="">Leave as it is</option>' + r.roles.map(o => `<option value="${o.key}">${o.label}</option>`).join('');
+  const lb = $('layers').tBodies[0]; lb.innerHTML = '';
+  for (const l of r.layers.filter(l => !l.standard)) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="bname"></td><td class="bmeta"></td><td><select></select></td>`;
+    tr.cells[0].textContent = l.name; tr.cells[1].textContent = l.kinds;
+    const sel = tr.querySelector('select'); sel.innerHTML = lopts; sel.dataset.name = l.name;
+    sel.setAttribute('aria-label', 'What layer ' + l.name + ' holds');
+    sel.value = l.name in L ? L[l.name] : l.guess; tr.classList.toggle('on', !!sel.value);
+    sel.onchange = () => { tr.classList.toggle('on', !!sel.value); keepMap(); };
+    lb.append(tr);
+  }
+  if (!lb.rows.length) lb.innerHTML = '<tr><td colspan="3" class="hint">All layers already use the tool\'s names.</td></tr>';
+  const n = r.blocks.length, std = r.layers.filter(l => l.standard).length;
+  $('scanStatus').textContent = `Found ${n} symbol${n === 1 ? '' : 's'} and ${r.layers.length} layers` + (std ? ` (${std} already named the tool's way).` : '.');
+  $('match').hidden = false;
+}
+$('units').onchange = keepMap;
+$('mapOut').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(mapping(), null, 1)], {type: 'application/json'}));
+  a.download = 'my-symbols.json'; a.click();
+};
+$('mapIn').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const M = JSON.parse(await f.text()); const cur = savedMap();
+    const merged = {units: M.units || cur.units, blocks: {...(cur.blocks || {}), ...(M.blocks || {})}, layers: {...(cur.layers || {}), ...(M.layers || {})}};
+    localStorage.setItem('boq-symbols', JSON.stringify(merged)); if (scanned) showScan(scanned);
+    $('scanStatus').textContent = 'Loaded your matches from ' + f.name + '.';
+  } catch (err) { alert('This file is not a saved matches file.'); }
+  e.target.value = '';
+};
 $('file').onchange = (e) => takeFile(e.target.files[0]);
 const drop = $('drop');
 ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -98,6 +163,8 @@ function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('statu
 worker.onmessage = (ev) => {
   const m = ev.data;
   if (m.type === 'ready') { ready = true; updateBtn(); }
+  else if (m.type === 'scanned') showScan(m.result);
+  else if (m.type === 'scan-error') $('scanStatus').textContent = 'Could not read the symbols: ' + m.text;
   else if (m.type === 'progress') $('status').textContent = m.text + '…';
   else if (m.type === 'error') { $('status').textContent = 'Something went wrong: ' + m.text; $('make').disabled = !dxf || !ready; }
   else if (m.type === 'done') {
@@ -127,6 +194,7 @@ worker.onmessage = (ev) => {
 $('make').onclick = () => {
   if (!dxf) return;
   $('make').disabled = true; $('results').hidden = true; $('status').textContent = 'Working…';
-  worker.postMessage({dxf: dxf.slice(0), name: dxfName, extras: rows(), project: project()});
+  const P = project(); if (scanned) { keepMap(); P.mapping = mapping(); }
+  worker.postMessage({dxf: dxf.slice(0), name: dxfName, extras: rows(), project: P});
 };
 load();
