@@ -16,10 +16,10 @@ function addRow(r = [1,'','','unit',1,'']) {
   const tr = document.createElement('tr');
   const sel = (opts, v, lab) => `<select aria-label="${lab}">${opts.map(([k,t]) => `<option value="${k}"${String(k)===String(v)?' selected':''}>${t}</option>`).join('')}</select>`;
   const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-  tr.innerHTML = `<td>${sel(Object.entries(CH).map(([k,t]) => [k, k+'. '+t]), r[0], 'Chapter')}</td>
-    <td><input aria-label="Description" value="${esc(r[1])}"></td><td><input aria-label="Location" value="${esc(r[2])}"></td>
-    <td>${sel(UNITS.map(u => [u,u]), r[3], 'Unit')}</td><td><input aria-label="Quantity" type="number" step="any" min="0" value="${esc(r[4])}"></td>
-    <td><input aria-label="Notes" value="${esc(r[5])}"></td><td><button type="button" class="x" aria-label="Remove this line" title="Remove">×</button></td>`;
+  tr.innerHTML = `<td data-label="Chapter">${sel(Object.entries(CH).map(([k,t]) => [k, k+'. '+t]), r[0], 'Chapter')}</td>
+    <td data-label="Description"><input aria-label="Description" value="${esc(r[1])}"></td><td data-label="Location"><input aria-label="Location" value="${esc(r[2])}"></td>
+    <td data-label="Unit">${sel(UNITS.map(u => [u,u]), r[3], 'Unit')}</td><td data-label="Qty"><input aria-label="Quantity" type="number" step="any" min="0" value="${esc(r[4])}"></td>
+    <td data-label="Notes"><input aria-label="Notes" value="${esc(r[5])}"></td><td><button type="button" class="x" aria-label="Remove this line" title="Remove">×</button></td>`;
   tr.querySelector('.x').onclick = () => { tr.remove(); save(); };
   tr.addEventListener('input', save); tr.addEventListener('change', save);
   tbody.appendChild(tr);
@@ -173,7 +173,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=12');
+const worker = new Worker('worker.js?v=13');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;

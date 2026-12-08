@@ -194,5 +194,9 @@ button:active,.dl:active{transform:translateY(1px)}
   #extras td:nth-child(2){grid-row:1}
   #extras td:nth-child(7){grid-column:1/-1;justify-self:end}
   #extras td input,#extras td select{border-color:var(--rule-2);background-color:#fff}
+  #extras td[data-label]::before{content:attr(data-label);display:block;font-size:.75rem;font-weight:500;color:var(--muted);margin:2px 0 3px}
+  #extras td:nth-child(7){margin-top:-4px}
+  #extras .x{width:auto;height:36px;padding:0 10px;font-size:.85rem}
+  #extras .x::after{content:" Remove";font-size:.85rem}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
