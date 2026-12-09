@@ -136,7 +136,7 @@ function showScan(r) {
   if (!lb.rows.length) lb.innerHTML = '<tr><td colspan="3" class="hint">All layers already use the tool\'s names.</td></tr>';
   const n = r.blocks.length, std = r.layers.filter(l => l.standard).length;
   const g = r.blocks.filter(b => !(b.name in B) && b.guess).length;
-  $('scanStatus').textContent = `Found ${n} symbol${n === 1 ? '' : 's'} and ${r.layers.length} layers` + (std ? ` (${std} already named the tool's way)` : '') +
+  $('scanStatus').textContent = `Found ${n} symbol${n === 1 ? '' : 's'} and ${r.layers.length} layer${r.layers.length === 1 ? '' : 's'}` + (std ? ` (${std} already named the tool's way)` : '') +
     (g ? `. ${g} symbol${g === 1 ? ' was' : 's were'} guessed from ${g === 1 ? 'its' : 'their'} name or shape; please check ${g === 1 ? 'it' : 'them'} below.` : '.');
   $('match').hidden = false;
 }
@@ -182,7 +182,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=16');
+const worker = new Worker('worker.js?v=17');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;

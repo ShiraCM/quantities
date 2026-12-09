@@ -186,7 +186,7 @@ def _paths(entities, depth=0):
                 ins = e.dxf.insert; h = e.dxf.get('char_height', 1) if t == 'MTEXT' else e.dxf.get('height', 1)
                 texts.append((s.strip()[:6], ins.x, ins.y, h))
             elif t == 'HATCH':
-                for p in P.from_hatch(e): lines.append([(v.x, v.y) for v in p.flattening(0.05)])
+                for p in P.from_hatch(e): lines.append(('fill', [(v.x, v.y) for v in p.flattening(0.05)]))
             elif t in ('LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE', 'SOLID'):
                 pts = [(v.x, v.y) for v in P.make_path(e).flattening(0.05)]
                 if len(pts) > 1: lines.append(pts)
@@ -196,14 +196,17 @@ def _paths(entities, depth=0):
 
 def svg(block, size=44):
     lines, texts = _paths(list(block))
-    xs = [x for l in lines for x, y in l] + [x for s, x, y, h in texts]
-    ys = [y for l in lines for x, y in l] + [y for s, x, y, h in texts]
+    fills = [l[1] for l in lines if l and l[0] == 'fill']; lines = [l for l in lines if not (l and l[0] == 'fill')]
+    xs = [x for l in lines + fills for x, y in l] + [x for s, x, y, h in texts]
+    ys = [y for l in lines + fills for x, y in l] + [y for s, x, y, h in texts]
     if not xs: return ''
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
     w = max(x1 - x0, y1 - y0, 1e-6); s = (size - 6) / w
     ox = 3 + ((size - 6) - (x1 - x0) * s) / 2; oy = 3 + ((size - 6) - (y1 - y0) * s) / 2
     X = lambda x: ox + (x - x0) * s; Y = lambda y: size - (oy + (y - y0) * s)
     out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" aria-hidden="true">' % (size, size, size, size)]
+    for l in fills:
+        out.append('<polygon fill="currentColor" stroke="none" points="%s"/>' % ' '.join('%.1f,%.1f' % (X(x), Y(y)) for x, y in l))
     for l in lines:
         out.append('<polyline fill="none" stroke="currentColor" stroke-width="1.3" points="%s"/>' % ' '.join('%.1f,%.1f' % (X(x), Y(y)) for x, y in l))
     for t, x, y, h in texts:
