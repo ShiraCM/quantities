@@ -86,7 +86,19 @@ async function takeFile(file) {
 
 // matching the designer's own symbols and layers (kept in this browser, and as a file)
 let scanned = null;
-function savedMap() { try { return JSON.parse(localStorage.getItem('boq-symbols')) || {}; } catch (e) { return {}; } }
+// one set of choices per designer: {current: name, list: {name: {units, blocks, layers, hidden}}}
+const FIRST = 'My symbols';
+function book() {
+  let B; try { B = JSON.parse(localStorage.getItem('boq-designers')); } catch (e) {}
+  if (!B || !B.list || !Object.keys(B.list).length) {   // first visit, or choices saved before designers existed
+    let old = {}; try { old = JSON.parse(localStorage.getItem('boq-symbols')) || {}; } catch (e) {}
+    B = {current: FIRST, list: {[FIRST]: old}};
+  }
+  if (!(B.current in B.list)) B.current = Object.keys(B.list)[0];
+  return B;
+}
+function keepBook(B) { try { localStorage.setItem('boq-designers', JSON.stringify(B)); } catch (e) {} }
+function savedMap() { return JSON.parse(JSON.stringify(book().list[book().current] || {})); }
 function mapping() {
   const M = savedMap(); M.blocks = M.blocks || {}; M.layers = M.layers || {};
   if (!scanned) return M;
@@ -99,7 +111,48 @@ function mapping() {
   document.querySelectorAll('#layers select').forEach(s => { M.layers[s.dataset.name] = s.value; });
   return M;
 }
-function keepMap() { try { localStorage.setItem('boq-symbols', JSON.stringify(mapping())); } catch (e) {} }
+function keepMap() { const B = book(); B.list[B.current] = mapping(); keepBook(B); }
+function fillDesigners() {
+  const B = book(), sel = $('designer'); sel.innerHTML = '';
+  Object.keys(B.list).sort((a, b) => a.localeCompare(b)).forEach(n => {
+    const o = document.createElement('option'); o.value = n; o.textContent = n; sel.append(o);
+  });
+  sel.value = B.current; $('dDel').disabled = Object.keys(B.list).length < 2;
+}
+function useDesigner(name, note) {
+  const B = book(); B.current = name; keepBook(B); fillDesigners();
+  if (scanned) showScan(scanned);
+  if (note) $('scanStatus').textContent = note;
+}
+$('designer').onchange = () => useDesigner($('designer').value, 'Now using ' + $('designer').value + "'s choices.");
+let dMode = 'add';
+function dOpen(mode) {
+  dMode = mode; $('dForm').hidden = false; $('dOk').textContent = mode === 'add' ? 'Add' : 'Rename';
+  $('dFormLabel').textContent = mode === 'add' ? 'New designer or studio' : 'New name for ' + book().current;
+  $('dName').value = mode === 'add' ? '' : book().current; $('dName').focus(); $('dName').select();
+}
+$('dAdd').onclick = () => dOpen('add'); $('dRename').onclick = () => dOpen('rename');
+$('dCancel').onclick = () => { $('dForm').hidden = true; };
+$('dForm').onsubmit = (e) => {
+  e.preventDefault(); const n = $('dName').value.trim(); if (!n) return;
+  const B = book();
+  if (n in B.list && !(dMode === 'rename' && n === B.current)) { $('dName').setCustomValidity('There is already a designer with this name'); $('dName').reportValidity(); $('dName').oninput = () => $('dName').setCustomValidity(''); return; }
+  if (dMode === 'add') B.list[n] = {};
+  else { B.list[n] = B.list[B.current]; if (n !== B.current) delete B.list[B.current]; }
+  B.current = n; keepBook(B); $('dForm').hidden = true;
+  useDesigner(n, dMode === 'add' ? 'Added ' + n + '. Match their symbols below; your choices are saved under their name.' : 'Renamed to ' + n + '.');
+};
+$('dClear').onclick = () => {
+  const B = book();
+  if (!confirm('Clear all of ' + B.current + "'s saved choices? The symbols go back to the tool's own guesses.")) return;
+  B.list[B.current] = {}; keepBook(B); useDesigner(B.current, B.current + "'s choices were cleared.");
+};
+$('dDel').onclick = () => {
+  const B = book(), n = B.current;
+  if (Object.keys(B.list).length < 2 || !confirm('Delete ' + n + ' and all their saved choices?')) return;
+  delete B.list[n]; B.current = Object.keys(B.list)[0]; keepBook(B); useDesigner(B.current, n + ' was deleted. Now using ' + B.current + "'s choices.");
+};
+fillDesigners();
 function showScan(r) {
   scanned = r; const M = savedMap(), B = M.blocks || {}, L = M.layers || {};
   $('units').value = r.units || M.units || 'cm';
@@ -203,16 +256,17 @@ $('removedBack').onclick = () => {
 };
 $('units').onchange = keepMap;
 $('mapOut').onclick = () => {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(mapping(), null, 1)], {type: 'application/json'}));
-  a.download = 'my-symbols.json'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({designer: book().current, ...mapping()}, null, 1)], {type: 'application/json'}));
+  a.download = book().current.replace(/[\\/:*?"<>|]/g, '') + ' - symbols.json'; a.click();
 };
 $('mapIn').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { const M = JSON.parse(await f.text()); const cur = savedMap();
-    const merged = {units: M.units || cur.units, blocks: {...(cur.blocks || {}), ...(M.blocks || {})}, layers: {...(cur.layers || {}), ...(M.layers || {})},
-                    hidden: [...new Set([...(cur.hidden || []), ...(M.hidden || [])])]};
-    localStorage.setItem('boq-symbols', JSON.stringify(merged)); if (scanned) showScan(scanned);
-    $('scanStatus').textContent = 'Loaded your matches from ' + f.name + '.';
+  try { const M = JSON.parse(await f.text()); if (!M || typeof M !== 'object' || !M.blocks) throw 0;
+    // the file becomes that designer's choices (named inside the file, or after the file)
+    const n = (M.designer || f.name.replace(/\.json$/i, '').replace(/ - symbols$/, '')).trim() || 'Loaded designer';
+    const B = book(), had = n in B.list; delete M.designer;
+    B.list[n] = {units: M.units, blocks: M.blocks || {}, layers: M.layers || {}, hidden: M.hidden || []}; B.current = n; keepBook(B);
+    useDesigner(n, (had ? 'Replaced ' : 'Loaded ') + n + "'s choices from " + f.name + '.');
   } catch (err) { alert('This file is not a saved matches file.'); }
   e.target.value = '';
 };
@@ -307,7 +361,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=22');
+const worker = new Worker('worker.js?v=23');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;

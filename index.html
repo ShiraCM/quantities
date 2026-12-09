@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body class="busy">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -71,11 +71,27 @@
     </label>
     <p class="note" id="scanStatus" role="status" aria-live="polite"></p>
     <div id="match" hidden>
+      <div class="designer">
+        <div class="d-row">
+          <label class="d-pick">Whose drawing is this?<select id="designer"></select></label>
+          <div class="d-actions">
+            <button type="button" class="ghost" id="dAdd"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Add a designer</button>
+            <button type="button" class="linklike" id="dRename">Rename</button>
+            <button type="button" class="linklike" id="dClear">Start fresh</button>
+            <button type="button" class="linklike" id="dDel">Delete</button>
+          </div>
+        </div>
+        <form class="d-form" id="dForm" hidden>
+          <label><span id="dFormLabel">New designer or studio</span><input type="text" id="dName" maxlength="60" required placeholder="e.g. Cohen Design Studio"></label>
+          <button type="submit" id="dOk">Add</button><button type="button" class="ghost" id="dCancel">Cancel</button>
+        </form>
+        <p class="hint">Each designer's choices are kept separately in this browser. Pick the designer before you match, and add a new one for each designer whose drawings you get.</p>
+      </div>
       <div class="sub-head">
         <h3>Match your symbols</h3>
         <label class="units">Drawn in<select id="units"><option value="cm">centimetres</option><option value="mm">millimetres</option><option value="m">metres</option></select></label>
       </div>
-      <p class="hint">Define what each symbol represents once. Remove anything that isn't counted, like furniture, closets, callouts, and title blocks, with the ×. If an item isn't in the list, choose "Something else" and write it in. Your mappings stay saved in this browser for future drawings.</p>
+      <p class="hint">Define what each symbol represents once. Remove anything that isn't counted, like furniture, closets, callouts, and title blocks, with the ×. If an item isn't in the list, choose "Something else" and write it in. Your choices are saved under the designer picked above, ready for their next drawing.</p>
       <p class="planstate" id="planState" role="status" aria-live="polite"></p>
       <div class="tablewrap"><table class="match" id="blocks">
         <thead><tr><th><span class="sr">Picture</span></th><th>Your symbol</th><th>How many</th><th>What it is</th></tr></thead><tbody></tbody></table></div>
@@ -85,8 +101,8 @@
       <div class="tablewrap"><table class="match" id="layers">
         <thead><tr><th>Your layer</th><th>What's on it</th><th>What it holds</th></tr></thead><tbody></tbody></table></div>
       <div class="row">
-        <button type="button" class="ghost" id="mapOut"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>Save my matches</button>
-        <label class="ghost btnlike">Load saved matches<input type="file" id="mapIn" accept=".json" hidden></label>
+        <button type="button" class="ghost" id="mapOut"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>Save this designer's matches as a file</button>
+        <label class="ghost btnlike">Load a matches file<input type="file" id="mapIn" accept=".json" hidden></label>
       </div>
     </div>
   </section>
@@ -187,6 +203,6 @@
 <footer class="foot">
   <div class="wrap"><p>Created by <a href="https://shirasvei.com/">Shira Svei Design Studio</a>. Quantities are derived from the CAD drawing—verify dimensions on site. Drawing files govern over the schedule.</p></div>
 </footer>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

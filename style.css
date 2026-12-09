@@ -263,3 +263,17 @@ table.match .writein input:focus{border-color:var(--olive)}
 @keyframes planpulse{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.planstate.wait::before{animation:none}}
 .planstate .secs{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* whose drawing: one set of choices per designer */
+.designer{background:var(--paper);border:1px solid var(--rule);border-radius:var(--r);padding:16px 18px 6px;margin-top:22px}
+.d-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px}
+.d-pick{flex:1 1 260px;display:flex;flex-direction:column;gap:6px;font-weight:600}
+.d-pick select{background-color:#fff}
+.d-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.d-actions .linklike:disabled{color:var(--muted);opacity:.5;cursor:not-allowed;text-decoration:none}
+.d-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-top:12px}
+.d-form[hidden]{display:none}
+.d-form label{flex:1 1 240px;display:flex;flex-direction:column;gap:5px;font-size:.85rem;color:var(--muted);font-weight:500}
+.d-form button[type=submit]{background:var(--olive);color:#fff;border:1px solid var(--olive)}
+.d-form button[type=submit]:hover{background:var(--olive-ink)}
+.designer .hint{margin:10px 0}
