@@ -19,6 +19,7 @@ def build_lines(found, extras, P):
             keys = [base] if base in found else []
         for k in keys:
             f = found[k]; used.add(k)
+            if not f['qty']: continue        # nothing of it in this drawing (a wall layer with no wall fills, say)
             h = re.sub(r'^\D*', '', k)
             nt = T(note).format(len=rnd(found.get(k + '_len', {'qty': 0})['qty']), wh=WH)
             lines[chap].append(dict(desc=T(desc).format(h=h), unit=unit, qty=rnd(f['qty']), note=nt, src='Drawing',

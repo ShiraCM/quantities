@@ -75,15 +75,43 @@ FIELDS.forEach(f => { $(f).addEventListener('input', save); $(f).addEventListene
 let scanId = 0;
 async function takeFile(file) {
   if (!file) return;
-  if (!/\.dxf$/i.test(file.name)) { $('fileHint').textContent = 'or drag it here. Export as DXF from AutoCAD, CADCraft, or any CAD application.'; $('fileName').textContent = 'Please choose a .dxf file (save as DXF from your CAD program)'; return; }
-  dxf = await file.arrayBuffer(); dxfName = file.name;
+  const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+  if (!isPdf && !/\.dxf$/i.test(file.name)) { $('fileHint').textContent = 'or drag it here. A DXF from any CAD program, or a PDF saved straight from it (not a scan).'; $('fileName').textContent = 'Please choose a .dxf or .pdf file'; return; }
+  dxfName = file.name; $('pdfOpts').hidden = !isPdf;
+  if (isPdf) {
+    pdf = await file.arrayBuffer(); dxf = null;
+    $('pageWrap').hidden = true; $('pdfPage').textContent = ''; $('pdfNote').textContent = '';
+  } else { pdf = null; dxf = await file.arrayBuffer(); }
   $('fileName').textContent = file.name; $('fileHint').textContent = Math.round(file.size / 1024) + ' KB · click or drop to choose another';
   $('drop').classList.add('has'); markDone(1, true); updateBtn();
   $('match').hidden = true; $('scanStatus').textContent = 'Reading your symbols…';
   if (plan.url) { URL.revokeObjectURL(plan.url); plan.url = ''; }
   planMsg('wait');
-  worker.postMessage({type: 'scan', dxf: dxf.slice(0), id: ++scanId});
+  if (isPdf) readPdf(0, 0); else worker.postMessage({type: 'scan', dxf: dxf.slice(0), id: ++scanId});
 }
+// a PDF is turned into a drawing in the worker: one page at a time, at the scale written on the sheet unless you choose another
+let pdf = null;
+function readPdf(page, scale) {
+  dxf = null; updateBtn(); $('match').hidden = true; planMsg('wait');
+  $('scanStatus').textContent = 'Reading the PDF and finding its symbols. A full sheet takes up to a minute…';
+  worker.postMessage({type: 'scan', pdf: pdf.slice(0), page, scale, id: ++scanId});
+}
+function pdfRead(info) {
+  const ps = $('pdfPage');
+  if (info.pages > 1 && ps.options.length !== info.pages) {
+    ps.textContent = '';
+    for (let i = 0; i < info.pages; i++) ps.add(new Option('Page ' + (i + 1) + ' of ' + info.pages, i));
+  }
+  $('pageWrap').hidden = info.pages < 2;
+  const sc = $('pdfScale');
+  if (![...sc.options].some(o => +o.value === info.scale)) sc.add(new Option('1:' + info.scale, info.scale));
+  sc.value = info.scale;
+  $('pdfNote').textContent = (info.scale_found ? 'The scale 1:' + info.scale + ' is written on the sheet. ' : 'No scale is written on this page, so 1:50 is assumed: please check it. ') +
+    'Counts do not depend on the scale; lengths and areas do.' + (info.pages > 1 ? ' Pick the page with the plan you want counted.' : '') +
+    (info.texts < 5 ? ' The writing in this PDF is saved as shapes, not text, so its key cannot be read: match the symbols by how they look.' : '');
+}
+$('pdfPage').onchange = () => readPdf(+$('pdfPage').value, +$('pdfScale').value);
+$('pdfScale').onchange = () => readPdf(+$('pdfPage').value || 0, +$('pdfScale').value);
 
 // matching the designer's own symbols and layers (kept in this browser, and as a file)
 let scanned = null;
@@ -378,12 +406,13 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=27');
+const worker = new Worker('worker.js?v=28');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
   if (m.type === 'ready') { ready = true; document.body.classList.remove('busy'); updateBtn(); }
-  else if ((m.type === 'plan' || m.type === 'scanned') && m.id !== scanId) { /* for a drawing that was replaced meanwhile */ }
+  else if ((m.type === 'plan' || m.type === 'scanned' || m.type === 'converted') && m.id !== scanId) { /* for a drawing that was replaced meanwhile */ }
+  else if (m.type === 'converted') { dxf = m.dxf; pdfRead(m.info); updateBtn(); }
   else if (m.type === 'scanned') showScan(m.result);
   else if (m.type === 'plan') {
     if (plan.url) URL.revokeObjectURL(plan.url);
@@ -394,7 +423,7 @@ worker.onmessage = (ev) => {
   else if (m.type === 'progress') $('status').textContent = m.text + '…';
   else if (m.type === 'error') { document.body.classList.remove('busy'); $('status').textContent = 'Something went wrong: ' + m.text; $('make').disabled = !dxf || !ready; }
   else if (m.type === 'done') {
-    const base = (project().title || dxfName.replace(/\.dxf$/i, '')).replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '-') + '-bill-of-quantities';
+    const base = (project().title || dxfName.replace(/\.(dxf|pdf)$/i, '')).replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '-') + '-bill-of-quantities';
     const XL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', short = base.replace('-bill-of-quantities', '');
     const docs = [['Bill of quantities, with the marked plans', base, m.pdf, m.xlsx, 'i-plan']];
     if (m.desc.room) docs.push(['Room by room: every trade', short + '-room-by-room', m.desc.room.pdf, m.desc.room.xlsx, 'i-rooms']);

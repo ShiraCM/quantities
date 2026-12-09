@@ -95,10 +95,14 @@ def find_key(doc):
         if not titles: continue
         inserts = [e for e in sp.query('INSERT') if not e.dxf.name.startswith('*') and doc.blocks.get(e.dxf.name) is not None]
         rows = [t for t in texts if t[0] and not KEY_TITLE.search(t[0])]
+        found = []
         for _, tx, ty, th in titles:
-            for e in inserts:
+            # a key is a list running down from its title: stop at the first big empty gap
+            last = ty
+            for e in sorted(inserts, key=lambda e: -e.dxf.insert.y):
                 x, y = e.dxf.insert.x, e.dxf.insert.y
                 if not (ty - 80 * th < y < ty + th and abs(x - tx) < 40 * th): continue
+                if last - y > 6 * th: break
                 best = None
                 for t, lx, ly, lh in rows:
                     if abs(ly - y) > max(lh, th) * 0.9: continue
@@ -106,9 +110,18 @@ def find_key(doc):
                     gap = lx - x if lx >= x else (x - lx if abs(lx - x) < w else x - (lx + w))
                     if lx < x and abs(lx - x) >= w: gap = x - (lx + w)
                     if 0 <= gap < 25 * th and (best is None or gap < best[0]): best = (gap, t)
+                if best and not re.search(r'[A-Za-z\u0590-\u05FF]{3,}', best[1]): best = None   # '+110' or 'k' is a note on the plan, not a key entry
                 if best:
-                    labels.setdefault(e.dxf.name, best[1])
-                    if sp.is_modelspace: skip.add(e.dxf.handle)
+                    last = y; found.append((e, best[1], x, th))
+        # the samples of a key stand in a column; a symbol off that column is on the plan, near a note
+        cols = Counter(round(x / (2 * th)) for e, t, x, th in found)
+        top = max(cols.values()) if cols else 0
+        for e, t, x, th in found:
+            c = round(x / (2 * th))
+            n = cols[c] + cols.get(c - 1, 0) + cols.get(c + 1, 0)
+            if n < max(2, top * 0.5) and top >= 3: continue
+            labels.setdefault(e.dxf.name, t)
+            if sp.is_modelspace: skip.add(e.dxf.handle)
     return labels, skip
 
 def guess_label(label, chapter=5):
@@ -128,9 +141,12 @@ TEXT_CODES = {
     'S': 'switch', 'SW': 'switch', '$': 'switch', 'S1': 'switch', 'S2': 'switch', 'S3': 'switch',
 }
 
+def _area(p):
+    return sum(p[i][0] * p[i - 1][1] - p[i - 1][0] * p[i][1] for i in range(len(p))) / 2
+
 def _parts(entities, depth=0):
     """Break a symbol into simple pieces: circles, arcs, lines, closed boxes, fills and short texts."""
-    P = dict(circles=[], arcs=[], lines=[], boxes=[], fills=[], texts=[])
+    P = dict(circles=[], arcs=[], lines=[], boxes=[], fills=[], texts=[], area=0.0)
     for e in entities:
         t = e.dxftype()
         try:
@@ -152,6 +168,10 @@ def _parts(entities, depth=0):
             elif t in ('HATCH', 'SOLID'):
                 from ezdxf import bbox
                 b = bbox.extents([e]); P['fills'].append((b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y))
+                if t == 'HATCH':     # how much of its box it really fills (holes taken off)
+                    ar = sorted((abs(_area([(v[0], v[1]) for v in p.vertices])) for p in e.paths if hasattr(p, 'vertices') and len(p.vertices) > 2), reverse=True)
+                    P['area'] += (ar[0] - sum(ar[1:])) if ar else (b.size.x * b.size.y)
+                else: P['area'] += b.size.x * b.size.y
             elif t in ('TEXT', 'MTEXT'):
                 txt = e.plain_text() if t == 'MTEXT' else e.dxf.text
                 P['texts'].append(re.sub(r'[\s.\-]', '', txt).upper())
@@ -193,8 +213,10 @@ def guess_shape(block, cm=1.0):
         if r * cm >= 50: return 'door_new', 'a door swing'
         return 'wall_light', 'a half circle'
     if P['fills'] and not P['boxes']:
-        f = P['fills'][0]; w, h = (f[2] - f[0]) * cm, (f[3] - f[1]) * cm
-        if max(w, h) <= 20: return 'switch', 'a small filled square'
+        F = P['fills']; x0, y0 = min(f[0] for f in F), min(f[1] for f in F); x1, y1 = max(f[2] for f in F), max(f[3] for f in F)
+        w, h = (x1 - x0) * cm, (y1 - y0) * cm
+        solid = P['area'] * cm * cm >= 0.6 * w * h and 0.6 <= (w / h if h else 9) <= 1.67   # a letter drawn as a shape fills its box only in part
+        if max(w, h) <= 20 and solid: return 'switch', 'a small filled square'
     for b in P['boxes']:
         w, h = (b[2] - b[0]) * cm, (b[3] - b[1]) * cm
         lo, hi = sorted((w, h))
@@ -301,6 +323,7 @@ def scan(path):
     cm = SCALE.get(units or 'cm', 1.0)
     # a drawing already drawn the studio way: suggest, but don't pre-select, or items would be counted twice
     studio = any(n for k, c in lay.items() if k.startswith(('Elec - ', 'Plumbing - ')) for n in c.values())
+    if doc.header.custom_vars.has_tag('boq_source'): studio = False   # read from a PDF: its symbols are blocks now, nothing counted twice
     blocks = []
     for name, n in counts.most_common():
         b = doc.blocks.get(name)
@@ -311,6 +334,9 @@ def scan(path):
         else:
             g, w = guess_shape(b, cm)
             if g: why = 'from its shape: ' + w
+            lg = guess(layers_of[name].most_common(1)[0][0])
+            if lg.startswith('outlet') and (not g or g == 'wall_light'):
+                g, why = lg, 'from its layer' + (' and shape: ' + w if w else '')   # a half circle on an outlet layer is a socket
         suggest = ''
         if studio and g: suggest, g = g, ''
         blocks.append(dict(name=name, count=n, layer=layers_of[name].most_common(1)[0][0], svg=svg(b), guess=g, why=why, suggest=suggest,
@@ -354,6 +380,10 @@ def apply(F, M):
     for t, p in F.texts('Elec - text'):
         mm = re.search(r'\+(\d{2,3})$', t)
         if mm: hts.append((int(mm.group(1)), p))
+    if F.doc.header.custom_vars.has_tag('boq_source'):     # read from a PDF: a '+110' next to a socket may be on any layer
+        for e in F.m.query('TEXT'):
+            mm = re.fullmatch(r'\+\s?(\d{2,3})', e.dxf.text.strip())
+            if mm and 'Ceiling' not in e.dxf.layer and int(mm.group(1)) in OUTLET_HEIGHTS: hts.append((int(mm.group(1)), (e.dxf.insert.x, e.dxf.insert.y)))
     for e in F.m.query('INSERT'):
         if e.dxf.handle in in_key: continue          # a sample in the drawing's key, not a real one
         key = bm.get(e.dxf.name)

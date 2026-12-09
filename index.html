@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bill of quantities from your drawing</title>
 <meta name="robots" content="noindex">
-<meta name="description" content="Turn a DXF drawing into a bill of quantities for contractors, with plans that mark where every line comes from. Runs in your browser; the drawing is not uploaded.">
+<meta name="description" content="Turn a DXF or PDF drawing into a bill of quantities for contractors, with plans that mark where every line comes from. Runs in your browser; the drawing is not uploaded.">
 <meta name="theme-color" content="#F4F3EE">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body class="busy">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -41,7 +41,7 @@
 <section class="hero">
   <div class="wrap">
     <h1>A bill of quantities, <em>counted straight from your drawing.</em></h1>
-    <p class="lede">Upload a DXF and map your symbols once. The tool counts every outlet, luminaire, ceiling, and wall—producing clear, line-by-line pricing documents for contractors in English or Hebrew.</p>
+    <p class="lede">Upload a DXF or PDF and map your symbols once. The tool counts every outlet, luminaire, ceiling, and wall—producing clear, line-by-line pricing documents for contractors in English or Hebrew.</p>
     <ul class="outputs" aria-label="What you get">
       <li><svg class="ic" aria-hidden="true"><use href="#i-sheet"/></svg><span><strong>Excel schedule</strong> complete with chapters, totals, and VAT</span></li>
       <li><svg class="ic" aria-hidden="true"><use href="#i-plan"/></svg><span><strong>Marked-up PDF plans</strong> tracing every line item back to its location</span></li>
@@ -64,11 +64,18 @@
   <section class="step" id="step1" data-step="1" aria-labelledby="s1">
     <header class="step-head"><span class="dot" aria-hidden="true">1</span><h2 id="s1">Your drawing</h2></header>
     <label class="drop" id="drop">
-      <input type="file" id="file" accept=".dxf">
+      <input type="file" id="file" accept=".dxf,.pdf,application/pdf">
       <svg class="ic big" aria-hidden="true"><use href="#i-upload"/></svg>
-      <strong id="fileName">Choose a DXF file</strong>
-      <small id="fileHint">or drag it here. Export as DXF from AutoCAD, CADCraft, or any CAD application.</small>
+      <strong id="fileName">Choose a DXF or PDF file</strong>
+      <small id="fileHint">or drag it here. A DXF from any CAD program, or a PDF saved straight from it (not a scan).</small>
     </label>
+    <div class="pdfopts" id="pdfOpts" hidden>
+      <label id="pageWrap" hidden>Page of the PDF<select id="pdfPage"></select></label>
+      <label>Drawing scale<select id="pdfScale">
+        <option value="20">1:20</option><option value="25">1:25</option><option value="50">1:50</option><option value="75">1:75</option><option value="100">1:100</option><option value="200">1:200</option>
+      </select></label>
+      <p class="hint" id="pdfNote"></p>
+    </div>
     <p class="note" id="scanStatus" role="status" aria-live="polite"></p>
     <div id="match" hidden>
       <div class="designer">
@@ -203,6 +210,6 @@
 <footer class="foot">
   <div class="wrap"><p>Created by <a href="https://shirasvei.com/">Shira Svei Design Studio</a>. Quantities are derived from the CAD drawing—verify dimensions on site. Drawing files govern over the schedule.</p></div>
 </footer>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
