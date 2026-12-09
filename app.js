@@ -72,6 +72,7 @@ $('addRow').onclick = () => { addRow(); save(); tbody.lastElementChild.querySele
 FIELDS.forEach(f => { $(f).addEventListener('input', save); $(f).addEventListener('change', save); });
 
 // the drawing
+let scanId = 0;
 async function takeFile(file) {
   if (!file) return;
   if (!/\.dxf$/i.test(file.name)) { $('fileHint').textContent = 'or drag it here. Export as DXF from AutoCAD, CADCraft, or any CAD application.'; $('fileName').textContent = 'Please choose a .dxf file (save as DXF from your CAD program)'; return; }
@@ -81,7 +82,7 @@ async function takeFile(file) {
   $('match').hidden = true; $('scanStatus').textContent = 'Reading your symbols…';
   if (plan.url) { URL.revokeObjectURL(plan.url); plan.url = ''; }
   planMsg('wait');
-  worker.postMessage({type: 'scan', dxf: dxf.slice(0)});
+  worker.postMessage({type: 'scan', dxf: dxf.slice(0), id: ++scanId});
 }
 
 // matching the designer's own symbols and layers (kept in this browser, and as a file)
@@ -228,7 +229,8 @@ function showScan(r) {
   const n = r.blocks.length, std = r.layers.filter(l => l.standard).length;
   const g = r.blocks.filter(b => !(b.name in B) && b.guess).length;
   $('scanStatus').textContent = `Found ${n} symbol${n === 1 ? '' : 's'} and ${r.layers.length} layer${r.layers.length === 1 ? '' : 's'}` + (std ? ` (${std} already named the tool's way)` : '') +
-    (g ? `. ${g} symbol${g === 1 ? ' was' : 's were'} guessed from ${g === 1 ? 'its' : 'their'} name or shape; please check ${g === 1 ? 'it' : 'them'} below.` : '.');
+    (g ? `. ${g} symbol${g === 1 ? ' was' : 's were'} guessed from the drawing's key, or from ${g === 1 ? 'its' : 'their'} name or shape; please check ${g === 1 ? 'it' : 'them'} below.` : '.') +
+    (r.key_samples ? ` The ${r.key_samples} sample symbol${r.key_samples === 1 ? '' : 's'} in the drawing's key ${r.key_samples === 1 ? 'is' : 'are'} not counted.` : '');
   $('match').hidden = false;
 }
 // what the "Show on plan" buttons are waiting for, said in words
@@ -289,8 +291,10 @@ function printPdf(u) {
 const plan = {url: '', ext: null}, pv = {s: 1, x: 0, y: 0, pts: [], i: -1, W: 0, H: 0};
 function pvApply() {
   $('pvInner').style.transform = `translate(${pv.x}px,${pv.y}px) scale(${pv.s})`;
-  const r = 15 / pv.s, w = 2.5 / pv.s;
-  $('pvMarks').querySelectorAll('circle').forEach((c, k) => { c.setAttribute('r', k % 2 ? r * 1.9 : r); c.setAttribute('stroke-width', w); });
+  const min = 15 / pv.s, w = 2.5 / pv.s;
+  $('pvMarks').querySelectorAll('circle').forEach((c, k) => {
+    const r = Math.max(min, (+c.dataset.r || 0) * 1.25 + 6 / pv.s); c.setAttribute('r', k % 2 ? r + 12 / pv.s : r); c.setAttribute('stroke-width', w);
+  });
 }
 function pvFit(x0, y0, x1, y1, maxS) {
   const st = $('pvStage').getBoundingClientRect(), bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
@@ -305,16 +309,16 @@ function pvAll() {
 }
 function pvGo(d) {
   if (!pv.pts.length) return;
-  pv.i = (pv.i + d + pv.pts.length) % pv.pts.length; const [x, y] = pv.pts[pv.i], a = Math.max(pv.W, pv.H) * 0.06;
+  pv.i = (pv.i + d + pv.pts.length) % pv.pts.length; const [x, y, r] = pv.pts[pv.i], a = Math.max(Math.max(pv.W, pv.H) * 0.06, (r || 0) * 4);
   pvFit(x - a, y - a, x + a, y + a, 8); $('pvWhich').textContent = (pv.i + 1) + ' of ' + pv.pts.length;
 }
 function openPlan(b) {
   const img = $('pvImg'), [x0, y0, x1, y1] = plan.ext;
   const go = () => {
     pv.W = img.naturalWidth; pv.H = img.naturalHeight;
-    pv.pts = b.pos.map(([x, y]) => [(x - x0) / (x1 - x0) * pv.W, (y1 - y) / (y1 - y0) * pv.H]);
+    pv.pts = b.pos.map(([x, y, r]) => [(x - x0) / (x1 - x0) * pv.W, (y1 - y) / (y1 - y0) * pv.H, (r || 0) / (x1 - x0) * pv.W]);
     const svg = $('pvMarks'); svg.setAttribute('viewBox', `0 0 ${pv.W} ${pv.H}`); svg.setAttribute('width', pv.W); svg.setAttribute('height', pv.H);
-    svg.innerHTML = pv.pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" class="ring"/><circle cx="${x}" cy="${y}" class="halo"/>`).join('');
+    svg.innerHTML = pv.pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" data-r="${r}" class="ring"/><circle cx="${x}" cy="${y}" data-r="${r}" class="halo"/>`).join('');
     $('pvTitle').textContent = b.name;
     $('pvCount').textContent = b.count + (b.count === 1 ? ' place' : ' places') + (b.count > b.pos.length ? ' (first ' + b.pos.length + ' shown)' : '');
     $('pvPrev').hidden = $('pvNext').hidden = pv.pts.length < 2;
@@ -362,11 +366,12 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=24');
+const worker = new Worker('worker.js?v=26');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
   if (m.type === 'ready') { ready = true; document.body.classList.remove('busy'); updateBtn(); }
+  else if ((m.type === 'plan' || m.type === 'scanned') && m.id !== scanId) { /* for a drawing that was replaced meanwhile */ }
   else if (m.type === 'scanned') showScan(m.result);
   else if (m.type === 'plan') {
     if (plan.url) URL.revokeObjectURL(plan.url);

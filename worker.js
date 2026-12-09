@@ -7,7 +7,7 @@ async function boot() {
   await py.loadPackage(['micropip', 'numpy', 'shapely', 'matplotlib', 'pillow', 'fonttools', 'pyparsing', 'typing-extensions']);
   await py.runPythonAsync(`import micropip\nawait micropip.install(['ezdxf==1.4.5', 'fpdf2==2.8.2', 'defusedxml', 'openpyxl', 'python-bidi==0.4.2'])`);
   for (const f of ['measure.py', 'standard.py', 'boq_core.py', 'lang.py', 'describe.py', 'symbols.py']) {
-    const src = await (await fetch('py/' + f + '?v=24')).text();
+    const src = await (await fetch('py/' + f + '?v=26')).text();
     py.FS.writeFile('/home/pyodide/' + f, src);
   }
   await py.runPythonAsync('import sys; sys.path.insert(0, "/home/pyodide"); import boq_core');
@@ -20,12 +20,12 @@ onmessage = async (ev) => {
     try {
       py.FS.writeFile('/home/pyodide/scan.dxf', new Uint8Array(ev.data.dxf));
       const r = await py.runPythonAsync('import symbols, json; json.dumps(symbols.scan("/home/pyodide/scan.dxf"))');
-      postMessage({ type: 'scanned', result: JSON.parse(r) });
+      postMessage({ type: 'scanned', result: JSON.parse(r), id: ev.data.id });
       try {   // then a picture of the plan, for "Show on plan"
         const pr = await py.runPythonAsync('import symbols; _png, _ext = symbols.render_plan("/home/pyodide/scan.dxf"); (_png, _ext)');
         const [png, ext] = pr.toJs(); pr.destroy();
-        postMessage({ type: 'plan', png: png.buffer, ext }, [png.buffer]);
-      } catch (e) { postMessage({ type: 'plan', png: null, text: String(e.message || e).split('\n').filter(Boolean).slice(-1)[0].slice(0, 120) }); }
+        postMessage({ type: 'plan', png: png.buffer, ext, id: ev.data.id }, [png.buffer]);
+      } catch (e) { postMessage({ type: 'plan', id: ev.data.id, png: null, text: String(e.message || e).split('\n').filter(Boolean).slice(-1)[0].slice(0, 120) }); }
     } catch (e) { postMessage({ type: 'scan-error', text: String(e.message || e).split('\n').filter(Boolean).slice(-1)[0] }); }
     return;
   }

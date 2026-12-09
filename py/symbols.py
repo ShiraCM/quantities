@@ -60,13 +60,64 @@ GUESS = [
     (r'(gas|גז)', 'box:G'), (r'(boiler|heater|דוד)', 'box:T'),
     (r'(thermostat|controller|ac.?ctrl|שלט מזגן)', 'ac_controller'), (r'(\bac\b|a/c|hvac|mazgan|מזגן|מיזוג)', 'ac_unit'),
     (r'(grille|diffuser|slot|תריס מיזוג|מפזר)', 'ac_slot'),
-    (r'(door|דלת)', 'door_new'),
+    (r'(door(?!\s*(bell|phone|entry|station))|דלת)', 'door_new'),
 ]
 def guess(name):
     n = name.lower().replace('_', ' ').replace('-', ' ')
     for rx, key in GUESS:
         if re.search(rx, n): return key
     return ''
+
+# ------------------------------------------------------------------ reading the drawing's own key (legend)
+KEY_TITLE = re.compile(r'^\W*((electrical|electric|elec\.?|lighting|power|symbol)\s+)?(legend|key|symbols?|symbol legend)\W*$|מקרא|סימונים', re.I)
+
+def _text_at(e):
+    """(text, x, y of the middle of the line, height) for TEXT and MTEXT."""
+    if e.dxftype() == 'MTEXT':
+        h = e.dxf.get('char_height', 2.5) or 2.5; p = e.dxf.insert
+        return e.plain_text().strip(), p.x, p.y - h / 2, h
+    h = e.dxf.get('height', 2.5) or 2.5
+    p = e.dxf.align_point if (e.dxf.get('halign', 0) or e.dxf.get('valign', 0)) and e.dxf.hasattr('align_point') else e.dxf.insert
+    return (e.dxf.text or '').strip(), p.x, p.y + h / 2, h
+
+def find_key(doc):
+    """The drawing's key: {block name: label} from every "Legend" / "Key" / "מקרא" on the plan or on a sheet,
+    pairing each symbol under the title with the text on its row (either side, so Hebrew keys work too).
+    Also returns the handles of the key's sample symbols on the plan, which must not be counted."""
+    labels, skip = {}, set()
+    spaces = [doc.modelspace()] + [l for l in doc.layouts if not l.is_modelspace]
+    for sp in spaces:
+        texts = []
+        for e in sp.query('TEXT MTEXT'):
+            try: texts.append(_text_at(e))
+            except Exception: pass
+        titles = [t for t in texts if t[0] and KEY_TITLE.search(t[0])]
+        if not titles: continue
+        inserts = [e for e in sp.query('INSERT') if not e.dxf.name.startswith('*') and doc.blocks.get(e.dxf.name) is not None]
+        rows = [t for t in texts if t[0] and not KEY_TITLE.search(t[0])]
+        for _, tx, ty, th in titles:
+            for e in inserts:
+                x, y = e.dxf.insert.x, e.dxf.insert.y
+                if not (ty - 80 * th < y < ty + th and abs(x - tx) < 40 * th): continue
+                best = None
+                for t, lx, ly, lh in rows:
+                    if abs(ly - y) > max(lh, th) * 0.9: continue
+                    w = len(t) * lh * 0.6               # about how wide the label is
+                    gap = lx - x if lx >= x else (x - lx if abs(lx - x) < w else x - (lx + w))
+                    if lx < x and abs(lx - x) >= w: gap = x - (lx + w)
+                    if 0 <= gap < 25 * th and (best is None or gap < best[0]): best = (gap, t)
+                if best:
+                    labels.setdefault(e.dxf.name, best[1])
+                    if sp.is_modelspace: skip.add(e.dxf.handle)
+    return labels, skip
+
+def guess_label(label, chapter=5):
+    """What a key's label means: one of the list's items, or else the label itself as a written-in item."""
+    g = guess(label)
+    if g.startswith('outlet'):
+        mm = re.search(r'\+\s*(\d{2,3})', label)
+        if mm and int(mm.group(1)) in OUTLET_HEIGHTS: g = 'outlet+%d' % int(mm.group(1))
+    return g or 'custom:%d:%s' % (chapter, label.replace(':', ' ').strip()[:80])
 
 # ------------------------------------------------------------------ guessing from the shape
 TEXT_CODES = {
@@ -218,16 +269,29 @@ def svg(block, size=44):
 # ------------------------------------------------------------------ scan
 UNIT_NAMES = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm'}
 
+def _place(e):
+    """[x, y, r]: the middle of what one placed symbol draws and half its size, so "Show on plan" can ring all of it
+    (a symbol's own reference point is often a corner, or even off to one side)."""
+    from ezdxf import bbox
+    try:
+        b = bbox.extents([e], fast=True)
+        if b.has_data:
+            c = b.center; return [round(c.x, 2), round(c.y, 2), round(max(b.size.x, b.size.y) / 2, 2)]
+    except Exception: pass
+    return [round(e.dxf.insert.x, 2), round(e.dxf.insert.y, 2), 0]
+
 def scan(path):
     import ezdxf
     doc = ezdxf.readfile(path); m = doc.modelspace()
     counts, layers_of, pos_of = Counter(), defaultdict(Counter), defaultdict(list)
     lay = defaultdict(Counter)
+    try: key, in_key = find_key(doc)
+    except Exception: key, in_key = {}, set()
     for e in m:
         lay[e.dxf.layer][e.dxftype()] += 1
-        if e.dxftype() == 'INSERT':
+        if e.dxftype() == 'INSERT' and e.dxf.handle not in in_key:
             counts[e.dxf.name] += 1; layers_of[e.dxf.name][e.dxf.layer] += 1
-            pos_of[e.dxf.name].append([round(e.dxf.insert.x, 2), round(e.dxf.insert.y, 2)])
+            if len(pos_of[e.dxf.name]) < 500: pos_of[e.dxf.name].append(_place(e))
     # units: the file's own setting is often wrong, so judge by the size of the text first
     hs = sorted(e.dxf.height for e in m.query('TEXT') if e.dxf.height > 0)
     if hs:
@@ -242,14 +306,15 @@ def scan(path):
         b = doc.blocks.get(name)
         if b is None or name.startswith('*') or b.block.is_xref: continue
         g, why = guess(name), ''
-        if g: why = 'from its name'
+        if name in key: g, why = guess_label(key[name]), 'from the drawing\'s key: "%s"' % key[name]
+        elif g: why = 'from its name'
         else:
             g, w = guess_shape(b, cm)
             if g: why = 'from its shape: ' + w
         suggest = ''
         if studio and g: suggest, g = g, ''
         blocks.append(dict(name=name, count=n, layer=layers_of[name].most_common(1)[0][0], svg=svg(b), guess=g, why=why, suggest=suggest,
-                           pos=pos_of[name][:500]))
+                           pos=pos_of[name][:500], key=key.get(name, '')))
     known = known_layers(); have = set(lay)
     layers = []
     for k, v in sorted(lay.items(), key=lambda kv: kv[0].lower()):
@@ -258,6 +323,7 @@ def scan(path):
         layers.append(dict(name=k, count=sum(v.values()), kinds=', '.join('%d %s' % (c, t.lower()) for t, c in v.most_common(3)),
                            standard=k in known, guess=g))
     return dict(blocks=blocks, layers=layers, units=units, studio=studio, choices=choices(),
+                key_samples=len(in_key),
                 chapters=[[n, c[0]] for n, c in CHAPTERS.items()],
                 roles=[dict(key=k, label=l, hint=h) for k, l, h in LAYER_ROLES])
 
@@ -267,6 +333,8 @@ SCALE = {'mm': 0.1, 'cm': 1.0, 'm': 100.0, 'in': 2.54, 'ft': 30.48}
 def apply(F, M):
     """Run before counting. Returns nothing; counts the matched symbols into F.found."""
     if not M: return
+    try: in_key = find_key(F.doc)[1]
+    except Exception: in_key = set()
     from ezdxf.math import Matrix44
     s = SCALE.get(M.get('units') or 'cm', 1.0)
     if abs(s - 1) > 1e-9:
@@ -287,6 +355,7 @@ def apply(F, M):
         mm = re.search(r'\+(\d{2,3})$', t)
         if mm: hts.append((int(mm.group(1)), p))
     for e in F.m.query('INSERT'):
+        if e.dxf.handle in in_key: continue          # a sample in the drawing's key, not a real one
         key = bm.get(e.dxf.name)
         if not key: continue
         p = (e.dxf.insert.x, e.dxf.insert.y)
@@ -308,7 +377,7 @@ def render_plan(path, max_px=3200):
     import matplotlib.pyplot as plt
     from matplotlib.collections import LineCollection
     SKIP = {'TEXT', 'MTEXT', 'ATTRIB', 'ATTDEF', 'IMAGE', 'WIPEOUT', 'POINT', 'MLEADER', 'MULTILEADER'}
-    doc = ezdxf.readfile(path); m = doc.modelspace()
+    doc = ezdxf.readfile(path); m = m_ = doc.modelspace()
     segs = []
     ents = (e for e in disassemble.recursive_decompose(m) if e.dxftype() not in SKIP)
     for p in disassemble.to_primitives(ents, max_flattening_distance=1):
@@ -326,6 +395,9 @@ def render_plan(path, max_px=3200):
         qx0, qy0 = np.percentile(pts, 1, axis=0); qx1, qy1 = np.percentile(pts, 99, axis=0)
         m = max(qx1 - qx0, qy1 - qy0, 1) * 0.15
         x0, y0, x1, y1 = max(x0, qx0 - m), max(y0, qy0 - m), min(x1, qx1 + m), min(y1, qy1 + m)
+        sym = [(e.dxf.insert.x, e.dxf.insert.y) for e in m_.query('INSERT') if not e.dxf.name.startswith('*')]
+        if sym:   # never leave a symbol off the picture, or its ring would sit on blank paper
+            sx, sy = zip(*sym); x0, y0, x1, y1 = min(x0, min(sx)), min(y0, min(sy)), max(x1, max(sx)), max(y1, max(sy))
     pad = max(x1 - x0, y1 - y0, 1) * 0.02; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
     w, h = x1 - x0, y1 - y0
     W = max_px if w >= h else max(400, int(max_px * w / h)); H = max(400, int(W * h / w)) if w >= h else max_px
