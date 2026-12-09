@@ -244,10 +244,11 @@ tr.guessed .why::before{content:"";display:inline-block;width:7px;height:7px;bor
 .drop-sym{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:1px solid transparent;background:transparent;color:var(--muted)}
 .drop-sym .ic{width:18px;height:18px}
 .drop-sym:hover{color:var(--clay);border-color:var(--rule-2);background:#fff}
-.writein{display:grid;grid-template-columns:1fr 13em;gap:8px;margin-top:8px}
+.writein{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px;padding-right:50px}
+.writein[hidden],.removed[hidden]{display:none}
 .writein label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);font-weight:500}
 .writein input,.writein select{min-height:42px;font-size:.92rem}
 .removed{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.88rem;color:var(--muted);margin:10px 2px 0}
 .linklike{min-height:44px;padding:0 4px;border:0;background:none;color:var(--olive-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .linklike:hover{color:var(--olive)}
-@media (max-width:640px){ .writein{grid-template-columns:1fr} }
+@media (max-width:640px){ .writein{padding-right:0} }
