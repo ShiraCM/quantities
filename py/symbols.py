@@ -49,7 +49,7 @@ def choices():
 # a first guess from the block's name (English and Hebrew words designers often use)
 GUESS = [
     (r'usb', 'usb'), (r'(water ?proof|ip44|\bwp\b|מוגן)', 'wp'),
-    (r'(socket|outlet|recep|plug|power|שקע)', 'outlet+45'),
+    (r'(socket|outlet|recep|plug|power|sheka|shka|שקע)', 'outlet+45'),
     (r'(switch|^sw\b|^sw\d|מפסק|מתג)', 'switch'),
     (r'(spot|downlight|^dl\b|^dl\d|ספוט)', 'spot'), (r'(pendant|תלוי)', 'pendant'),
     (r'(wall ?light|sconce|צמוד קיר|מנורת קיר)', 'wall_light'),
@@ -67,6 +67,89 @@ def guess(name):
     for rx, key in GUESS:
         if re.search(rx, n): return key
     return ''
+
+# ------------------------------------------------------------------ guessing from the shape
+TEXT_CODES = {
+    'SD': 'smart:SD', 'SMK': 'smart:SD', 'HD': 'smart:HD', 'LS': 'smart:LS', 'GD': 'smart:GD', 'AP': 'smart:AP', 'WAP': 'smart:AP',
+    'WIFI': 'smart:AP', 'CAM': 'smart:CAM', 'CCTV': 'smart:CAM', 'SL': 'smart:SL', 'DC': 'smart:DC', 'K': 'smart:K',
+    'AC': 'ac_unit', 'M': 'motion', 'PIR': 'motion', 'F': 'fan', 'EF': 'fan', 'USB': 'usb', 'U': 'usb', 'WP': 'wp', 'W': 'wp',
+    'GFI': 'wp', 'GFCI': 'wp', 'G': 'box:G', 'H': 'box:H', 'I': 'box:I', 'IC': 'box:I', 'T': 'box:T', 'R': 'box:R',
+    'S': 'switch', 'SW': 'switch', '$': 'switch', 'S1': 'switch', 'S2': 'switch', 'S3': 'switch',
+}
+
+def _parts(entities, depth=0):
+    """Break a symbol into simple pieces: circles, arcs, lines, closed boxes, fills and short texts."""
+    P = dict(circles=[], arcs=[], lines=[], boxes=[], fills=[], texts=[])
+    for e in entities:
+        t = e.dxftype()
+        try:
+            if t == 'INSERT' and depth < 3:
+                sub = _parts(list(e.virtual_entities()), depth + 1)
+                for k in P: P[k] += sub[k]
+            elif t == 'CIRCLE': P['circles'].append(((e.dxf.center.x, e.dxf.center.y), e.dxf.radius))
+            elif t == 'ARC':
+                span = (e.dxf.end_angle - e.dxf.start_angle) % 360 or 360
+                P['arcs'].append(((e.dxf.center.x, e.dxf.center.y), e.dxf.radius, span))
+            elif t == 'LINE': P['lines'].append(((e.dxf.start.x, e.dxf.start.y), (e.dxf.end.x, e.dxf.end.y)))
+            elif t in ('LWPOLYLINE', 'POLYLINE'):
+                pts = [(p[0], p[1]) for p in (e.get_points() if t == 'LWPOLYLINE' else [v.dxf.location for v in e.vertices])]
+                closed = e.closed or (len(pts) > 2 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) < 1e-6)
+                if closed and len(pts) >= 3:
+                    xs, ys = [x for x, y in pts], [y for x, y in pts]; P['boxes'].append((min(xs), min(ys), max(xs), max(ys)))
+                else:
+                    P['lines'] += list(zip(pts, pts[1:]))
+            elif t in ('HATCH', 'SOLID'):
+                from ezdxf import bbox
+                b = bbox.extents([e]); P['fills'].append((b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y))
+            elif t in ('TEXT', 'MTEXT'):
+                txt = e.plain_text() if t == 'MTEXT' else e.dxf.text
+                P['texts'].append(re.sub(r'[\s.\-]', '', txt).upper())
+        except Exception:
+            continue
+    return P
+
+def guess_shape(block, cm=1.0):
+    """(item, reason) from what the symbol looks like; cm = size of one drawing unit in cm."""
+    P = _parts(list(block))
+    for t in P['texts']:
+        if re.fullmatch(r'\+?\d+', t): continue          # a height like +110 is not a code
+        if t in TEXT_CODES:
+            k = TEXT_CODES[t]
+            return k, 'the letters "%s" in it' % t
+    C, A, L = P['circles'], P['arcs'], P['lines']
+    if C:
+        (c0, r0) = max(C, key=lambda c: c[1]); dia = 2 * r0 * cm
+        rings = [c for c in C if math.hypot(c[0][0] - c0[0], c[0][1] - c0[1]) < r0 * 0.15]
+        if len(rings) >= 3: return 'spot_wp', 'three rings'
+        if len(rings) == 2: return 'spot', 'two rings'
+        def through(l):
+            (a, b) = l; dx, dy = b[0] - a[0], b[1] - a[1]; n = math.hypot(dx, dy) or 1
+            dist = abs(dy * (c0[0] - a[0]) - dx * (c0[1] - a[1])) / n      # distance of the centre from the line
+            return dist < r0 * 0.35 and n > r0 * 0.8
+        cross = [l for l in L if through(l)]
+        dirs = {round(math.degrees(math.atan2(l[1][1] - l[0][1], l[1][0] - l[0][0])) % 180 / 15) for l in cross}
+        if len(cross) >= 2 and len(dirs) >= 2: return 'ceiling_light', 'a circle with a cross'
+        filled = [f for f in P['fills'] if abs((f[0] + f[2]) / 2 - c0[0]) < r0 and abs((f[1] + f[3]) / 2 - c0[1]) < r0]
+        if filled:
+            fa = sum((f[2] - f[0]) * (f[3] - f[1]) for f in filled) / (4 * r0 * r0)
+            if fa < 0.7: return 'outlet+45', 'a half-filled circle'
+            return ('pendant', 'a large filled circle') if dia > 20 else ('own', 'a small filled circle')
+        if cross or [l for l in L if math.hypot(l[0][0] - c0[0], l[0][1] - c0[1]) < r0 * 1.6]:
+            return 'outlet+45', 'a circle with lines'
+        return ('spot', 'a small plain circle') if dia <= 15 else ('ceiling_light', 'a plain circle')
+    if A:
+        c, r, span = max(A, key=lambda a: a[1])
+        if r * cm >= 50: return 'door_new', 'a door swing'
+        return 'wall_light', 'a half circle'
+    if P['fills'] and not P['boxes']:
+        f = P['fills'][0]; w, h = (f[2] - f[0]) * cm, (f[3] - f[1]) * cm
+        if max(w, h) <= 20: return 'switch', 'a small filled square'
+    for b in P['boxes']:
+        w, h = (b[2] - b[0]) * cm, (b[3] - b[1]) * cm
+        lo, hi = sorted((w, h))
+        if lo > 0 and hi / lo >= 4 and 30 <= hi <= 250: return 'ac_slot', 'a long thin box'
+        if P['fills'] and hi <= 20: return 'switch', 'a filled square'
+    return '', ''
 
 KNOWN = None
 def known_layers():
@@ -141,11 +224,27 @@ def scan(path):
         lay[e.dxf.layer][e.dxftype()] += 1
         if e.dxftype() == 'INSERT':
             counts[e.dxf.name] += 1; layers_of[e.dxf.name][e.dxf.layer] += 1
+    # units: the file's own setting is often wrong, so judge by the size of the text first
+    hs = sorted(e.dxf.height for e in m.query('TEXT') if e.dxf.height > 0)
+    if hs:
+        h = hs[len(hs) // 2]; units = 'm' if h < 1 else 'cm' if h < 60 else 'mm'
+    else:
+        units = UNIT_NAMES.get(doc.header.get('$INSUNITS', 0), '')
+    cm = SCALE.get(units or 'cm', 1.0)
+    # a drawing already drawn the studio way: suggest, but don't pre-select, or items would be counted twice
+    studio = any(n for k, c in lay.items() if k.startswith(('Elec - ', 'Plumbing - ')) for n in c.values())
     blocks = []
     for name, n in counts.most_common():
         b = doc.blocks.get(name)
         if b is None or name.startswith('*') or b.block.is_xref: continue
-        blocks.append(dict(name=name, count=n, layer=layers_of[name].most_common(1)[0][0], svg=svg(b), guess=guess(name)))
+        g, why = guess(name), ''
+        if g: why = 'from its name'
+        else:
+            g, w = guess_shape(b, cm)
+            if g: why = 'from its shape: ' + w
+        suggest = ''
+        if studio and g: suggest, g = g, ''
+        blocks.append(dict(name=name, count=n, layer=layers_of[name].most_common(1)[0][0], svg=svg(b), guess=g, why=why, suggest=suggest))
     known = known_layers(); have = set(lay)
     layers = []
     for k, v in sorted(lay.items(), key=lambda kv: kv[0].lower()):
@@ -153,13 +252,7 @@ def scan(path):
         if g in have: g = ''          # the drawing already has that layer under the tool's name
         layers.append(dict(name=k, count=sum(v.values()), kinds=', '.join('%d %s' % (c, t.lower()) for t, c in v.most_common(3)),
                            standard=k in known, guess=g))
-    # units: the file's own setting is often wrong, so judge by the size of the text first
-    hs = sorted(e.dxf.height for e in m.query('TEXT') if e.dxf.height > 0)
-    if hs:
-        h = hs[len(hs) // 2]; units = 'm' if h < 1 else 'cm' if h < 60 else 'mm'
-    else:
-        units = UNIT_NAMES.get(doc.header.get('$INSUNITS', 0), '')
-    return dict(blocks=blocks, layers=layers, units=units, choices=choices(),
+    return dict(blocks=blocks, layers=layers, units=units, studio=studio, choices=choices(),
                 roles=[dict(key=k, label=l, hint=h) for k, l, h in LAYER_ROLES])
 
 # ------------------------------------------------------------------ apply

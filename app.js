@@ -106,10 +106,17 @@ function showScan(r) {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td>${b.svg}</td><td><span class="bname"></span><span class="bmeta"></span></td><td>${b.count}</td><td><select></select></td>`;
     tr.querySelector('.bname').textContent = b.name; tr.querySelector('.bmeta').textContent = 'on layer ' + b.layer;
+    const why = document.createElement('span'); why.className = 'why'; tr.cells[1].append(why);
     const sel = tr.querySelector('select'); sel.innerHTML = opts; sel.dataset.name = b.name;
     sel.setAttribute('aria-label', 'What ' + b.name + ' is');
-    sel.value = b.name in B ? B[b.name] : b.guess; tr.classList.toggle('on', !!sel.value);
-    sel.onchange = () => { tr.classList.toggle('on', !!sel.value); keepMap(); };
+    const saved = b.name in B;
+    sel.value = saved ? B[b.name] : b.guess; tr.classList.toggle('on', !!sel.value);
+    const lab = (k) => (r.choices.find(c => c.key === k) || {}).label || k;
+    if (saved) why.textContent = 'Your earlier choice';
+    else if (b.guess) { why.textContent = 'Guessed ' + b.why + '. Check it'; tr.classList.add('guessed'); }
+    else if (b.suggest) why.textContent = 'Looks like "' + lab(b.suggest) + '". Left uncounted: this drawing already uses the studio layers';
+    else why.textContent = 'No guess. Pick what it is, or leave it uncounted';
+    sel.onchange = () => { tr.classList.toggle('on', !!sel.value); tr.classList.remove('guessed'); why.textContent = 'Your choice'; keepMap(); };
     tb.append(tr);
   }
   if (!r.blocks.length) tb.innerHTML = '<tr><td colspan="4" class="hint">This drawing has no saved symbols (blocks). Symbols drawn the tool\'s way, on its layers, are still counted.</td></tr>';
@@ -128,7 +135,9 @@ function showScan(r) {
   }
   if (!lb.rows.length) lb.innerHTML = '<tr><td colspan="3" class="hint">All layers already use the tool\'s names.</td></tr>';
   const n = r.blocks.length, std = r.layers.filter(l => l.standard).length;
-  $('scanStatus').textContent = `Found ${n} symbol${n === 1 ? '' : 's'} and ${r.layers.length} layers` + (std ? ` (${std} already named the tool's way).` : '.');
+  const g = r.blocks.filter(b => !(b.name in B) && b.guess).length;
+  $('scanStatus').textContent = `Found ${n} symbol${n === 1 ? '' : 's'} and ${r.layers.length} layers` + (std ? ` (${std} already named the tool's way)` : '') +
+    (g ? `. ${g} symbol${g === 1 ? ' was' : 's were'} guessed from ${g === 1 ? 'its' : 'their'} name or shape; please check ${g === 1 ? 'it' : 'them'} below.` : '.');
   $('match').hidden = false;
 }
 $('units').onchange = keepMap;
@@ -173,7 +182,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=15');
+const worker = new Worker('worker.js?v=16');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;

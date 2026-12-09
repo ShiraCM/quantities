@@ -204,3 +204,6 @@ button:active,.dl:active{transform:translateY(1px)}
   #extras .x::after{content:" Remove";font-size:.85rem}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.why{display:block;font-size:.8rem;color:var(--muted);margin-top:3px;line-height:1.35}
+tr.guessed .why{color:var(--clay)}
+tr.guessed .why::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--clay);margin-right:6px;vertical-align:1px}
