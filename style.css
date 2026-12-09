@@ -277,3 +277,13 @@ table.match .writein input:focus{border-color:var(--olive)}
 .d-form button[type=submit]{background:var(--olive);color:#fff;border:1px solid var(--olive)}
 .d-form button[type=submit]:hover{background:var(--olive-ink)}
 .designer .hint{margin:10px 0}
+
+/* symbols grouped by layer */
+table.match tr.grp th{text-align:left;font-weight:600;font-size:.86rem;color:var(--ink);background:var(--paper);padding:14px 10px 8px;border-top:1px solid var(--rule-2);text-transform:none;letter-spacing:0}
+table.match tbody tr.grp:first-child th{border-top:0}
+table.match tr.grp .gl{color:var(--muted);font-weight:500}
+table.match tr.grp .gc{color:var(--muted);font-weight:400;margin-left:6px}
+@media (max-width:640px){
+  table.match tr.grp{display:block;padding:0}
+  table.match tr.grp th{display:block}
+}

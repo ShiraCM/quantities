@@ -167,11 +167,21 @@ function showScan(r) {
   const trades = (r.chapters || []).map(([n, t]) => `<option value="${n}">${esc(t)}</option>`).join('');
   const hidden = new Set(M.hidden || []);
   const tb = $('blocks').tBodies[0]; tb.innerHTML = '';
-  for (const b of r.blocks) {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${b.svg}</td><td><span class="bname"></span><span class="bmeta"></span></td><td>${b.count}</td><td><div class="pick"><select class="what"></select><button type="button" class="drop-sym" title="Remove from the list"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  // grouped by layer (alphabetical), the most-used symbols first within each layer
+  const byLayer = [...r.blocks].sort((a, b) => a.layer.localeCompare(b.layer, undefined, {numeric: true, sensitivity: 'base'}) || b.count - a.count);
+  let lastLayer = null;
+  for (const b of byLayer) {
+    if (b.layer !== lastLayer) {
+      lastLayer = b.layer; const n = byLayer.filter(x => x.layer === b.layer).length;
+      const g = document.createElement('tr'); g.className = 'grp'; g.dataset.layer = b.layer;
+      g.innerHTML = '<th colspan="4" scope="colgroup"><span class="gl">Layer</span> <span class="gn"></span> <span class="gc"></span></th>';
+      g.querySelector('.gn').textContent = b.layer; g.querySelector('.gc').textContent = n + (n === 1 ? ' symbol' : ' symbols');
+      tb.append(g);
+    }
+    const tr = document.createElement('tr'); tr.className = 'sym'; tr.dataset.layer = b.layer;
+    tr.innerHTML = `<td>${b.svg}</td><td><span class="bname"></span></td><td>${b.count}</td><td><div class="pick"><select class="what"></select><button type="button" class="drop-sym" title="Remove from the list"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
       <div class="writein" hidden><label>What is it?<input type="text" maxlength="80" placeholder="e.g. Closet LED driver"></label><label>Trade<select class="trade">${trades}</select></label></div></td>`;
-    tr.querySelector('.bname').textContent = b.name; tr.querySelector('.bmeta').textContent = 'on layer ' + b.layer;
+    tr.querySelector('.bname').textContent = b.name;
     const why = document.createElement('span'); why.className = 'why'; tr.cells[1].append(why);
     const show = document.createElement('button'); show.type = 'button'; show.className = 'show';
     show.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>Show on plan';
@@ -246,12 +256,14 @@ function planMsg(state, why) {
   else p.textContent = 'The plan picture could not be drawn for this drawing' + (why ? ' (' + why + ')' : '') + ', so "Show on plan" is off. Everything else works as usual.';
 }
 function showRemoved() {
-  const gone = [...document.querySelectorAll('#blocks tbody tr[hidden]')], n = gone.length, p = $('removed');
+  // a layer's heading goes away when all its symbols were removed
+  document.querySelectorAll('#blocks tr.grp').forEach(g => { g.hidden = !document.querySelector(`#blocks tr.sym[data-layer="${CSS.escape(g.dataset.layer)}"]:not([hidden])`); });
+  const gone = [...document.querySelectorAll('#blocks tbody tr.sym[hidden]')], n = gone.length, p = $('removed');
   p.hidden = !n; if (!n) return;
   p.querySelector('span').textContent = n + (n === 1 ? ' symbol' : ' symbols') + ' removed from the list and not counted.';
 }
 $('removedBack').onclick = () => {
-  document.querySelectorAll('#blocks tbody tr[hidden]').forEach(tr => {
+  document.querySelectorAll('#blocks tbody tr.sym[hidden]').forEach(tr => {
     tr.hidden = false; const sel = tr.querySelector('select.what');
     if (!sel.value && tr.dataset.guess) { sel.value = tr.dataset.guess; tr.classList.add('on', 'guessed'); tr.querySelector('.why').textContent = 'Put back with its first guess. Check it'; }
   });
@@ -366,7 +378,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=26');
+const worker = new Worker('worker.js?v=27');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
