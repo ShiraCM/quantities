@@ -151,7 +151,7 @@ function showScan(r) {
     txt.oninput = () => { setOwn(); touched(); }; trade.onchange = () => { setOwn(); touched(); };
     const x = tr.querySelector('.drop-sym'); x.setAttribute('aria-label', 'Remove ' + b.name + ' from the list (not counted)');
     x.onclick = () => { tr.hidden = true; keepMap(); showRemoved(); };
-    tr.hidden = hidden.has(b.name);
+    tr.hidden = hidden.has(b.name); tr.dataset.guess = b.guess || '';
     tb.append(tr);
   }
   showRemoved();
@@ -182,7 +182,11 @@ function showRemoved() {
   p.querySelector('span').textContent = n + (n === 1 ? ' symbol' : ' symbols') + ' removed from the list and not counted.';
 }
 $('removedBack').onclick = () => {
-  document.querySelectorAll('#blocks tbody tr[hidden]').forEach(tr => tr.hidden = false); keepMap(); showRemoved();
+  document.querySelectorAll('#blocks tbody tr[hidden]').forEach(tr => {
+    tr.hidden = false; const sel = tr.querySelector('select.what');
+    if (!sel.value && tr.dataset.guess) { sel.value = tr.dataset.guess; tr.classList.add('on', 'guessed'); tr.querySelector('.why').textContent = 'Put back with its first guess. Check it'; }
+  });
+  keepMap(); showRemoved();
 };
 $('units').onchange = keepMap;
 $('mapOut').onclick = () => {
@@ -290,7 +294,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=20');
+const worker = new Worker('worker.js?v=21');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;

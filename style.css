@@ -247,7 +247,9 @@ tr.guessed .why::before{content:"";display:inline-block;width:7px;height:7px;bor
 .writein{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px;padding-right:50px}
 .writein[hidden],.removed[hidden]{display:none}
 .writein label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);font-weight:500}
-.writein input,.writein select{min-height:42px;font-size:.92rem}
+table.match .writein input,table.match .writein select{min-height:42px;font-size:.92rem;border:1px solid var(--rule-2);background-color:#fff;padding:9px 12px}
+table.match .writein select{padding-right:34px}
+table.match .writein input:focus{border-color:var(--olive)}
 .removed{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.88rem;color:var(--muted);margin:10px 2px 0}
 .linklike{min-height:44px;padding:0 4px;border:0;background:none;color:var(--olive-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .linklike:hover{color:var(--olive)}
