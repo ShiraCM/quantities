@@ -124,19 +124,20 @@ function useDesigner(name, note) {
   if (scanned) showScan(scanned);
   if (note) $('scanStatus').textContent = note;
 }
-$('designer').onchange = () => useDesigner($('designer').value, 'Now using ' + $('designer').value + "'s choices.");
+$('designer').onchange = () => useDesigner($('designer').value, 'Now using the choices saved for ' + $('designer').value + '.');
 let dMode = 'add';
 function dOpen(mode) {
   dMode = mode; $('dForm').hidden = false; $('dOk').textContent = mode === 'add' ? 'Add' : 'Rename';
   $('dFormLabel').textContent = mode === 'add' ? 'New designer or studio' : 'New name for ' + book().current;
-  $('dName').value = mode === 'add' ? '' : book().current; $('dName').focus(); $('dName').select();
+  $('dName').setCustomValidity(''); $('dName').value = mode === 'add' ? '' : book().current; $('dName').focus(); $('dName').select();
 }
 $('dAdd').onclick = () => dOpen('add'); $('dRename').onclick = () => dOpen('rename');
+$('dName').oninput = () => $('dName').setCustomValidity('');
 $('dCancel').onclick = () => { $('dForm').hidden = true; };
 $('dForm').onsubmit = (e) => {
   e.preventDefault(); const n = $('dName').value.trim(); if (!n) return;
   const B = book();
-  if (n in B.list && !(dMode === 'rename' && n === B.current)) { $('dName').setCustomValidity('There is already a designer with this name'); $('dName').reportValidity(); $('dName').oninput = () => $('dName').setCustomValidity(''); return; }
+  if (n in B.list && !(dMode === 'rename' && n === B.current)) { $('dName').setCustomValidity('There is already a designer with this name'); $('dName').reportValidity();  return; }
   if (dMode === 'add') B.list[n] = {};
   else { B.list[n] = B.list[B.current]; if (n !== B.current) delete B.list[B.current]; }
   B.current = n; keepBook(B); $('dForm').hidden = true;
@@ -144,13 +145,13 @@ $('dForm').onsubmit = (e) => {
 };
 $('dClear').onclick = () => {
   const B = book();
-  if (!confirm('Clear all of ' + B.current + "'s saved choices? The symbols go back to the tool's own guesses.")) return;
-  B.list[B.current] = {}; keepBook(B); useDesigner(B.current, B.current + "'s choices were cleared.");
+  if (!confirm('Clear all saved choices for ' + B.current + "? The symbols go back to the tool's own guesses.")) return;
+  B.list[B.current] = {}; keepBook(B); useDesigner(B.current, 'The choices for ' + B.current + ' were cleared.');
 };
 $('dDel').onclick = () => {
   const B = book(), n = B.current;
   if (Object.keys(B.list).length < 2 || !confirm('Delete ' + n + ' and all their saved choices?')) return;
-  delete B.list[n]; B.current = Object.keys(B.list)[0]; keepBook(B); useDesigner(B.current, n + ' was deleted. Now using ' + B.current + "'s choices.");
+  delete B.list[n]; B.current = Object.keys(B.list)[0]; keepBook(B); useDesigner(B.current, n + ' was deleted. Now using the choices saved for ' + B.current + '.');
 };
 fillDesigners();
 function showScan(r) {
@@ -266,7 +267,7 @@ $('mapIn').onchange = async (e) => {
     const n = (M.designer || f.name.replace(/\.json$/i, '').replace(/ - symbols$/, '')).trim() || 'Loaded designer';
     const B = book(), had = n in B.list; delete M.designer;
     B.list[n] = {units: M.units, blocks: M.blocks || {}, layers: M.layers || {}, hidden: M.hidden || []}; B.current = n; keepBook(B);
-    useDesigner(n, (had ? 'Replaced ' : 'Loaded ') + n + "'s choices from " + f.name + '.');
+    useDesigner(n, (had ? 'Replaced the choices for ' : 'Loaded the choices for ') + n + ' from ' + f.name + '.');
   } catch (err) { alert('This file is not a saved matches file.'); }
   e.target.value = '';
 };
@@ -361,7 +362,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=23');
+const worker = new Worker('worker.js?v=24');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
