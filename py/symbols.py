@@ -258,6 +258,7 @@ def scan(path):
         layers.append(dict(name=k, count=sum(v.values()), kinds=', '.join('%d %s' % (c, t.lower()) for t, c in v.most_common(3)),
                            standard=k in known, guess=g))
     return dict(blocks=blocks, layers=layers, units=units, studio=studio, choices=choices(),
+                chapters=[[n, c[0]] for n, c in CHAPTERS.items()],
                 roles=[dict(key=k, label=l, hint=h) for k, l, h in LAYER_ROLES])
 
 # ------------------------------------------------------------------ apply

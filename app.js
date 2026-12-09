@@ -90,7 +90,11 @@ function mapping() {
   const M = savedMap(); M.blocks = M.blocks || {}; M.layers = M.layers || {};
   if (!scanned) return M;
   M.units = $('units').value;
-  document.querySelectorAll('#blocks select').forEach(s => { M.blocks[s.dataset.name] = s.value; });
+  M.hidden = [];
+  document.querySelectorAll('#blocks select.what').forEach(s => {
+    const gone = s.closest('tr').hidden; if (gone) M.hidden.push(s.dataset.name);
+    M.blocks[s.dataset.name] = gone || s.value === '__write' ? '' : s.value;
+  });
   document.querySelectorAll('#layers select').forEach(s => { M.layers[s.dataset.name] = s.value; });
   return M;
 }
@@ -100,30 +104,57 @@ function showScan(r) {
   $('units').value = r.units || M.units || 'cm';
   if (!['cm','mm','m'].includes($('units').value)) $('units').value = 'cm';
   const groups = {}; r.choices.forEach(c => (groups[c.group] = groups[c.group] || []).push(c));
+  const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const opts = '<option value="">Not counted</option>' + Object.entries(groups).map(([g, cs]) =>
-    `<optgroup label="${g}">${cs.map(c => `<option value="${c.key}">${c.label.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</option>`).join('')}</optgroup>`).join('');
+    `<optgroup label="${esc(g)}">${cs.map(c => `<option value="${c.key}">${esc(c.label)}</option>`).join('')}</optgroup>`).join('') +
+    '<optgroup label="Not on this list"><option value="__write">Something else: write it in…</option></optgroup>';
+  const trades = (r.chapters || []).map(([n, t]) => `<option value="${n}">${esc(t)}</option>`).join('');
+  const hidden = new Set(M.hidden || []);
   const tb = $('blocks').tBodies[0]; tb.innerHTML = '';
   for (const b of r.blocks) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${b.svg}</td><td><span class="bname"></span><span class="bmeta"></span></td><td>${b.count}</td><td><select></select></td>`;
+    tr.innerHTML = `<td>${b.svg}</td><td><span class="bname"></span><span class="bmeta"></span></td><td>${b.count}</td><td><div class="pick"><select class="what"></select><button type="button" class="drop-sym" title="Remove from the list"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="writein" hidden><label>What is it?<input type="text" maxlength="80" placeholder="e.g. Closet LED driver"></label><label>Trade<select class="trade">${trades}</select></label></div></td>`;
     tr.querySelector('.bname').textContent = b.name; tr.querySelector('.bmeta').textContent = 'on layer ' + b.layer;
     const why = document.createElement('span'); why.className = 'why'; tr.cells[1].append(why);
     const show = document.createElement('button'); show.type = 'button'; show.className = 'show';
     show.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>Show on plan';
     show.setAttribute('aria-label', 'Show ' + b.name + ' on the plan'); show.disabled = !plan.url;
     show.onclick = () => openPlan(b); tr.cells[1].append(show);
-    const sel = tr.querySelector('select'); sel.innerHTML = opts; sel.dataset.name = b.name;
+    const sel = tr.querySelector('select.what'); sel.innerHTML = opts; sel.dataset.name = b.name;
     sel.setAttribute('aria-label', 'What ' + b.name + ' is');
-    const saved = b.name in B;
-    sel.value = saved ? B[b.name] : b.guess; tr.classList.toggle('on', !!sel.value);
+    const box = tr.querySelector('.writein'), txt = box.querySelector('input'), trade = box.querySelector('.trade');
+    txt.setAttribute('aria-label', 'What ' + b.name + ' is, in your words'); trade.setAttribute('aria-label', 'Which trade ' + b.name + ' belongs to');
+    trade.value = '5';
+    // a written-in item is kept as its own option, "custom:<trade>:<words>", so it saves and reloads like any other choice
+    const own = document.createElement('option'); own.hidden = true; sel.querySelector('optgroup:last-child').prepend(own);
+    const setOwn = () => {
+      const t = txt.value.trim().replace(/:/g, ' ');
+      own.value = t ? 'custom:' + trade.value + ':' + t : '__write'; own.textContent = t ? 'Written in: ' + t : '';
+      own.hidden = !t; sel.value = own.value; tr.classList.toggle('on', !!t);
+    };
+    const saved = b.name in B, v0 = saved ? B[b.name] : b.guess;
+    if (/^custom:\d+:/.test(v0 || '')) { const [, c, ...w] = v0.split(':'); trade.value = c; txt.value = w.join(':'); setOwn(); box.hidden = false; }
+    else sel.value = v0 || '';
+    tr.classList.toggle('on', !!sel.value && sel.value !== '__write');
     const lab = (k) => (r.choices.find(c => c.key === k) || {}).label || k;
     if (saved) why.textContent = 'Your earlier choice';
     else if (b.guess) { why.textContent = 'Guessed ' + b.why + '. Check it'; tr.classList.add('guessed'); }
     else if (b.suggest) why.textContent = 'Looks like "' + lab(b.suggest) + '". Left uncounted: this drawing already uses the studio layers';
     else why.textContent = 'No guess. Pick what it is, or leave it uncounted';
-    sel.onchange = () => { tr.classList.toggle('on', !!sel.value); tr.classList.remove('guessed'); why.textContent = 'Your choice'; keepMap(); };
+    const touched = () => { tr.classList.remove('guessed'); why.textContent = 'Your choice'; keepMap(); };
+    sel.onchange = () => {
+      const w = sel.value === '__write' || sel.value.startsWith('custom:'); box.hidden = !w;
+      if (sel.value === '__write') { if (txt.value.trim()) setOwn(); txt.focus(); }
+      tr.classList.toggle('on', !!sel.value && sel.value !== '__write'); touched();
+    };
+    txt.oninput = () => { setOwn(); touched(); }; trade.onchange = () => { setOwn(); touched(); };
+    const x = tr.querySelector('.drop-sym'); x.setAttribute('aria-label', 'Remove ' + b.name + ' from the list (not counted)');
+    x.onclick = () => { tr.hidden = true; keepMap(); showRemoved(); };
+    tr.hidden = hidden.has(b.name);
     tb.append(tr);
   }
+  showRemoved();
   if (!r.blocks.length) tb.innerHTML = '<tr><td colspan="4" class="hint">This drawing has no saved symbols (blocks). Symbols drawn the tool\'s way, on its layers, are still counted.</td></tr>';
   const lopts = '<option value="">Leave as it is</option>' + r.roles.map(o => `<option value="${o.key}">${o.label}</option>`).join('');
   const lb = $('layers').tBodies[0]; lb.innerHTML = '';
@@ -145,6 +176,14 @@ function showScan(r) {
     (g ? `. ${g} symbol${g === 1 ? ' was' : 's were'} guessed from ${g === 1 ? 'its' : 'their'} name or shape; please check ${g === 1 ? 'it' : 'them'} below.` : '.');
   $('match').hidden = false;
 }
+function showRemoved() {
+  const gone = [...document.querySelectorAll('#blocks tbody tr[hidden]')], n = gone.length, p = $('removed');
+  p.hidden = !n; if (!n) return;
+  p.querySelector('span').textContent = n + (n === 1 ? ' symbol' : ' symbols') + ' removed from the list and not counted.';
+}
+$('removedBack').onclick = () => {
+  document.querySelectorAll('#blocks tbody tr[hidden]').forEach(tr => tr.hidden = false); keepMap(); showRemoved();
+};
 $('units').onchange = keepMap;
 $('mapOut').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(mapping(), null, 1)], {type: 'application/json'}));
@@ -153,7 +192,8 @@ $('mapOut').onclick = () => {
 $('mapIn').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try { const M = JSON.parse(await f.text()); const cur = savedMap();
-    const merged = {units: M.units || cur.units, blocks: {...(cur.blocks || {}), ...(M.blocks || {})}, layers: {...(cur.layers || {}), ...(M.layers || {})}};
+    const merged = {units: M.units || cur.units, blocks: {...(cur.blocks || {}), ...(M.blocks || {})}, layers: {...(cur.layers || {}), ...(M.layers || {})},
+                    hidden: [...new Set([...(cur.hidden || []), ...(M.hidden || [])])]};
     localStorage.setItem('boq-symbols', JSON.stringify(merged)); if (scanned) showScan(scanned);
     $('scanStatus').textContent = 'Loaded your matches from ' + f.name + '.';
   } catch (err) { alert('This file is not a saved matches file.'); }
@@ -250,7 +290,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=18');
+const worker = new Worker('worker.js?v=19');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;

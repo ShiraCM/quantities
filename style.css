@@ -237,3 +237,17 @@ tr.guessed .why::before{content:"";display:inline-block;width:7px;height:7px;bor
 @keyframes halo{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(1.25)}}
 .pv-hint{margin:0;padding:8px 20px;font-size:.8rem;color:var(--muted);border-top:1px solid var(--rule)}
 @media (max-width:640px){#planView{width:100vw;height:100dvh;border-radius:0;border:0}.pv-title strong{font-size:1.2rem}.pv-sep{display:none}}
+
+/* remove a symbol from the list (×), and write in an item that isn't on the list */
+.pick{display:flex;align-items:center;gap:6px}
+.pick select{flex:1;min-width:0}
+.drop-sym{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:1px solid transparent;background:transparent;color:var(--muted)}
+.drop-sym .ic{width:18px;height:18px}
+.drop-sym:hover{color:var(--clay);border-color:var(--rule-2);background:#fff}
+.writein{display:grid;grid-template-columns:1fr 13em;gap:8px;margin-top:8px}
+.writein label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);font-weight:500}
+.writein input,.writein select{min-height:42px;font-size:.92rem}
+.removed{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.88rem;color:var(--muted);margin:10px 2px 0}
+.linklike{min-height:44px;padding:0 4px;border:0;background:none;color:var(--olive-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.linklike:hover{color:var(--olive)}
+@media (max-width:640px){ .writein{grid-template-columns:1fr} }

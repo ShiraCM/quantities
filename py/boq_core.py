@@ -23,6 +23,14 @@ def build_lines(found, extras, P):
             nt = T(note).format(len=rnd(found.get(k + '_len', {'qty': 0})['qty']), wh=WH)
             lines[chap].append(dict(desc=T(desc).format(h=h), unit=unit, qty=rnd(f['qty']), note=nt, src='Drawing',
                                     pos=f['pos'], geom=f.get('geom', []), count=len(f['pos'])))
+    for k in sorted(found):   # items the designer wrote in themselves: 'custom:<chapter>:<what it is>'
+        if not k.startswith('custom:'): continue
+        try: _, c, d = k.split(':', 2); c = int(c)
+        except ValueError: continue
+        if c not in lines or not d.strip(): continue
+        f = found[k]; used.add(k)
+        lines[c].append(dict(desc=d.strip(), unit='unit', qty=rnd(f['qty']), note='', src='Drawing',
+                             pos=f['pos'], geom=f.get('geom', []), count=len(f['pos'])))
     for r in extras:
         try: c = int(r.get('chapter') or 0); q = float(r.get('qty') or 0)
         except ValueError: continue

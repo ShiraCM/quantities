@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body class="busy">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -75,9 +75,10 @@
         <h3>Match your symbols</h3>
         <label class="units">Drawn in<select id="units"><option value="cm">centimetres</option><option value="mm">millimetres</option><option value="m">metres</option></select></label>
       </div>
-      <p class="hint">Define what each symbol represents once. Keep furniture, callouts, and title blocks set to "Not counted." Your mappings stay saved in this browser for future drawings.</p>
+      <p class="hint">Define what each symbol represents once. Remove anything that isn't counted, like furniture, closets, callouts, and title blocks, with the ×. If an item isn't in the list, choose "Something else" and write it in. Your mappings stay saved in this browser for future drawings.</p>
       <div class="tablewrap"><table class="match" id="blocks">
         <thead><tr><th><span class="sr">Picture</span></th><th>Your symbol</th><th>How many</th><th>What it is</th></tr></thead><tbody></tbody></table></div>
+      <p class="removed" id="removed" hidden><span></span> <button type="button" class="linklike" id="removedBack">Put them back</button></p>
       <h3>Match your layers</h3>
       <p class="hint">Lengths and areas are read from dedicated layers—ceilings, LED strips, new walls, and rooms. Assign your layers to the matching type; layers already using the tool's naming are read automatically.</p>
       <div class="tablewrap"><table class="match" id="layers">
@@ -185,6 +186,6 @@
 <footer class="foot">
   <div class="wrap"><p>Created by <a href="https://shirasvei.com/">Shira Svei Design Studio</a>. Quantities are derived from the CAD drawing—verify dimensions on site. Drawing files govern over the schedule.</p></div>
 </footer>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
