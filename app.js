@@ -79,6 +79,7 @@ async function takeFile(file) {
   $('fileName').textContent = file.name; $('fileHint').textContent = Math.round(file.size / 1024) + ' KB · click or drop to choose another';
   $('drop').classList.add('has'); markDone(1, true); updateBtn();
   $('match').hidden = true; $('scanStatus').textContent = 'Reading your symbols…';
+  if (plan.url) { URL.revokeObjectURL(plan.url); plan.url = ''; }
   worker.postMessage({type: 'scan', dxf: dxf.slice(0)});
 }
 
@@ -107,6 +108,10 @@ function showScan(r) {
     tr.innerHTML = `<td>${b.svg}</td><td><span class="bname"></span><span class="bmeta"></span></td><td>${b.count}</td><td><select></select></td>`;
     tr.querySelector('.bname').textContent = b.name; tr.querySelector('.bmeta').textContent = 'on layer ' + b.layer;
     const why = document.createElement('span'); why.className = 'why'; tr.cells[1].append(why);
+    const show = document.createElement('button'); show.type = 'button'; show.className = 'show';
+    show.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>Show on plan';
+    show.setAttribute('aria-label', 'Show ' + b.name + ' on the plan'); show.disabled = !plan.url;
+    show.onclick = () => openPlan(b); tr.cells[1].append(show);
     const sel = tr.querySelector('select'); sel.innerHTML = opts; sel.dataset.name = b.name;
     sel.setAttribute('aria-label', 'What ' + b.name + ' is');
     const saved = b.name in B;
@@ -168,6 +173,69 @@ function printPdf(u) {
   if (f.src === u) f.onload(); else f.src = u;
 }
 
+// "Show on plan": the whole drawing as a picture, with every place of one symbol ringed; zooms to them
+const plan = {url: '', ext: null}, pv = {s: 1, x: 0, y: 0, pts: [], i: -1, W: 0, H: 0};
+function pvApply() {
+  $('pvInner').style.transform = `translate(${pv.x}px,${pv.y}px) scale(${pv.s})`;
+  const r = 15 / pv.s, w = 2.5 / pv.s;
+  $('pvMarks').querySelectorAll('circle').forEach((c, k) => { c.setAttribute('r', k % 2 ? r * 1.9 : r); c.setAttribute('stroke-width', w); });
+}
+function pvFit(x0, y0, x1, y1, maxS) {
+  const st = $('pvStage').getBoundingClientRect(), bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
+  pv.s = Math.min(st.width / bw, st.height / bh, maxS || 8);
+  pv.x = st.width / 2 - (x0 + bw / 2) * pv.s; pv.y = st.height / 2 - (y0 + bh / 2) * pv.s; pvApply();
+}
+function pvAll() {
+  pv.i = -1; $('pvWhich').textContent = '';
+  if (!pv.pts.length) return pvFit(0, 0, pv.W, pv.H);
+  const xs = pv.pts.map(p => p[0]), ys = pv.pts.map(p => p[1]), pad = Math.max(pv.W, pv.H) * 0.04;
+  pvFit(Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad, 6);
+}
+function pvGo(d) {
+  if (!pv.pts.length) return;
+  pv.i = (pv.i + d + pv.pts.length) % pv.pts.length; const [x, y] = pv.pts[pv.i], a = Math.max(pv.W, pv.H) * 0.06;
+  pvFit(x - a, y - a, x + a, y + a, 8); $('pvWhich').textContent = (pv.i + 1) + ' of ' + pv.pts.length;
+}
+function openPlan(b) {
+  const img = $('pvImg'), [x0, y0, x1, y1] = plan.ext;
+  const go = () => {
+    pv.W = img.naturalWidth; pv.H = img.naturalHeight;
+    pv.pts = b.pos.map(([x, y]) => [(x - x0) / (x1 - x0) * pv.W, (y1 - y) / (y1 - y0) * pv.H]);
+    const svg = $('pvMarks'); svg.setAttribute('viewBox', `0 0 ${pv.W} ${pv.H}`); svg.setAttribute('width', pv.W); svg.setAttribute('height', pv.H);
+    svg.innerHTML = pv.pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" class="ring"/><circle cx="${x}" cy="${y}" class="halo"/>`).join('');
+    $('pvTitle').textContent = b.name;
+    $('pvCount').textContent = b.count + (b.count === 1 ? ' place' : ' places') + (b.count > b.pos.length ? ' (first ' + b.pos.length + ' shown)' : '');
+    $('pvPrev').hidden = $('pvNext').hidden = pv.pts.length < 2;
+    pv.pts.length === 1 ? pvGo(1) : pvAll();
+  };
+  if (!$('planView').open) $('planView').showModal();
+  if (img.src !== plan.url) { img.onload = go; img.src = plan.url; } else go();
+}
+$('pvClose').onclick = () => $('planView').close();
+$('pvAll').onclick = pvAll; $('pvNext').onclick = () => pvGo(1); $('pvPrev').onclick = () => pvGo(-1);
+function pvZoom(f, cx, cy) {
+  const st = $('pvStage').getBoundingClientRect(); cx = cx ?? st.width / 2; cy = cy ?? st.height / 2;
+  const ns = Math.min(Math.max(pv.s * f, 0.02), 12); pv.x = cx - (cx - pv.x) * ns / pv.s; pv.y = cy - (cy - pv.y) * ns / pv.s; pv.s = ns; pvApply();
+}
+$('pvIn').onclick = () => pvZoom(1.4); $('pvOut').onclick = () => pvZoom(1 / 1.4);
+$('pvStage').addEventListener('wheel', e => { e.preventDefault(); const r = $('pvStage').getBoundingClientRect(); pvZoom(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+{
+  const ptrs = new Map(); let last = null, dist = 0;
+  const st = $('pvStage');
+  st.addEventListener('pointerdown', e => { st.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); st.classList.add('drag'); });
+  st.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = st.getBoundingClientRect();
+      if (dist) pvZoom(d / dist, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); dist = d;
+    } else { pv.x += e.clientX - prev[0]; pv.y += e.clientY - prev[1]; pvApply(); }
+  });
+  const end = e => { ptrs.delete(e.pointerId); dist = 0; if (!ptrs.size) st.classList.remove('drag'); };
+  st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+}
+$('planView').addEventListener('click', e => { if (e.target === $('planView')) $('planView').close(); });
+
 // step progress: a tick on each finished step, and the rail follows the scroll
 function markDone(n, on) {
   document.querySelector('.step[data-step="' + n + '"]').classList.toggle('done', on);
@@ -182,12 +250,17 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=17');
+const worker = new Worker('worker.js?v=18');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
   if (m.type === 'ready') { ready = true; document.body.classList.remove('busy'); updateBtn(); }
   else if (m.type === 'scanned') showScan(m.result);
+  else if (m.type === 'plan') {
+    if (plan.url) URL.revokeObjectURL(plan.url);
+    plan.url = m.png ? URL.createObjectURL(new Blob([m.png], {type: 'image/png'})) : ''; plan.ext = m.ext;
+    document.querySelectorAll('#blocks .show').forEach(b => { b.disabled = !plan.url; b.title = plan.url ? '' : 'The plan preview could not be drawn'; });
+  }
   else if (m.type === 'scan-error') $('scanStatus').textContent = 'Could not read the symbols: ' + m.text;
   else if (m.type === 'progress') $('status').textContent = m.text + '…';
   else if (m.type === 'error') { document.body.classList.remove('busy'); $('status').textContent = 'Something went wrong: ' + m.text; $('make').disabled = !dxf || !ready; }

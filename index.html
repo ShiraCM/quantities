@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400;500;600;700&family=Heebo:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body class="busy">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -23,6 +23,12 @@
   <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="2"/><path d="M7 14h10v6.5H7z"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4.5v11M7.5 11 12 15.5 16.5 11M5 19.5h14"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
 </svg>
 
 <header class="bar">
@@ -158,9 +164,27 @@
 </main>
 </div>
 
+<dialog id="planView" aria-labelledby="pvTitle">
+  <div class="pv-bar">
+    <div class="pv-title"><strong id="pvTitle"></strong><span id="pvCount"></span></div>
+    <div class="pv-tools">
+      <button type="button" class="pv-btn" id="pvPrev" aria-label="Previous place"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg></button>
+      <span id="pvWhich" aria-live="polite"></span>
+      <button type="button" class="pv-btn" id="pvNext" aria-label="Next place"><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <span class="pv-sep"></span>
+      <button type="button" class="pv-btn" id="pvOut" aria-label="Zoom out"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+      <button type="button" class="pv-btn" id="pvIn" aria-label="Zoom in"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+      <button type="button" class="pv-btn" id="pvAll" aria-label="Show every place"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg></button>
+      <button type="button" class="pv-btn" id="pvClose" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+  <div class="pv-stage" id="pvStage"><div class="pv-inner" id="pvInner"><img id="pvImg" alt="Plan of your drawing"><svg id="pvMarks" aria-hidden="true"></svg></div></div>
+  <p class="pv-hint">Scroll or pinch to zoom, drag to move. Esc to close.</p>
+</dialog>
+
 <footer class="foot">
   <div class="wrap"><p>Created by <a href="https://shirasvei.com/">Shira Svei Design Studio</a>. Quantities are derived from the CAD drawing—verify dimensions on site. Drawing files govern over the schedule.</p></div>
 </footer>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

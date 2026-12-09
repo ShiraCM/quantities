@@ -221,12 +221,13 @@ UNIT_NAMES = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm'}
 def scan(path):
     import ezdxf
     doc = ezdxf.readfile(path); m = doc.modelspace()
-    counts, layers_of = Counter(), defaultdict(Counter)
+    counts, layers_of, pos_of = Counter(), defaultdict(Counter), defaultdict(list)
     lay = defaultdict(Counter)
     for e in m:
         lay[e.dxf.layer][e.dxftype()] += 1
         if e.dxftype() == 'INSERT':
             counts[e.dxf.name] += 1; layers_of[e.dxf.name][e.dxf.layer] += 1
+            pos_of[e.dxf.name].append([round(e.dxf.insert.x, 2), round(e.dxf.insert.y, 2)])
     # units: the file's own setting is often wrong, so judge by the size of the text first
     hs = sorted(e.dxf.height for e in m.query('TEXT') if e.dxf.height > 0)
     if hs:
@@ -247,7 +248,8 @@ def scan(path):
             if g: why = 'from its shape: ' + w
         suggest = ''
         if studio and g: suggest, g = g, ''
-        blocks.append(dict(name=name, count=n, layer=layers_of[name].most_common(1)[0][0], svg=svg(b), guess=g, why=why, suggest=suggest))
+        blocks.append(dict(name=name, count=n, layer=layers_of[name].most_common(1)[0][0], svg=svg(b), guess=g, why=why, suggest=suggest,
+                           pos=pos_of[name][:500]))
     known = known_layers(); have = set(lay)
     layers = []
     for k, v in sorted(lay.items(), key=lambda kv: kv[0].lower()):
@@ -293,3 +295,31 @@ def apply(F, M):
             if own: key = 'outlet+%d' % own[0]
             elif near and near[0][0] < 45: key = 'outlet+%d' % near[0][1]
         F.add(key, 1, p)
+
+# ------------------------------------------------------------------ a picture of the whole plan, for "Show on plan"
+def render_plan(path, max_px=3200):
+    """PNG of the model space in grey, and the drawing area it covers (x0, y0, x1, y1), so the page can mark symbols on it."""
+    import io, ezdxf
+    import matplotlib; matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from ezdxf import bbox
+    from ezdxf.addons.drawing import RenderContext, Frontend
+    from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
+    from ezdxf.addons.drawing.config import Configuration, ColorPolicy, HatchPolicy, LineweightPolicy, BackgroundPolicy
+    doc = ezdxf.readfile(path); m = doc.modelspace()
+    ext = bbox.extents(m, fast=True)
+    if not ext.has_data: return b'', [0, 0, 1, 1]
+    x0, y0, x1, y1 = ext.extmin.x, ext.extmin.y, ext.extmax.x, ext.extmax.y
+    pad = max(x1 - x0, y1 - y0) * 0.02; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
+    w, h = x1 - x0, y1 - y0
+    W = max_px if w >= h else max(400, int(max_px * w / h)); H = max(400, int(W * h / w)) if w >= h else max_px
+    dpi = 100
+    fig = plt.figure(figsize=(W / dpi, H / dpi), dpi=dpi)
+    ax = fig.add_axes([0, 0, 1, 1])
+    cfg = Configuration(color_policy=ColorPolicy.CUSTOM, custom_fg_color='#8f9189', hatch_policy=HatchPolicy.SHOW_OUTLINE,
+                        lineweight_policy=LineweightPolicy.RELATIVE, lineweight_scaling=0.35,
+                        background_policy=BackgroundPolicy.CUSTOM, custom_bg_color='#ffffff')
+    Frontend(RenderContext(doc), MatplotlibBackend(ax), config=cfg).draw_layout(m, finalize=False)
+    ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect('auto'); ax.axis('off')
+    b = io.BytesIO(); fig.savefig(b, format='png', dpi=dpi, facecolor='white'); plt.close(fig)
+    return b.getvalue(), [x0, y0, x1, y1]
