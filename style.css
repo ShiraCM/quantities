@@ -254,3 +254,12 @@ table.match .writein input:focus{border-color:var(--olive)}
 .linklike{min-height:44px;padding:0 4px;border:0;background:none;color:var(--olive-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .linklike:hover{color:var(--olive)}
 @media (max-width:640px){ .writein{padding-right:0} }
+.planstate{display:flex;gap:9px;align-items:flex-start;font-size:.86rem;color:var(--muted);margin:4px 2px 12px;line-height:1.45}
+.planstate:empty{display:none}
+.planstate::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;margin-top:.42em;background:var(--rule-2)}
+.planstate.wait::before{background:var(--clay);animation:planpulse 1.4s ease-in-out infinite}
+.planstate.ready::before{background:var(--olive)}
+.planstate.ready{color:var(--olive-ink)}
+@keyframes planpulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.planstate.wait::before{animation:none}}
+.planstate .secs{font-variant-numeric:tabular-nums;white-space:nowrap}

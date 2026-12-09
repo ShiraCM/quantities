@@ -80,6 +80,7 @@ async function takeFile(file) {
   $('drop').classList.add('has'); markDone(1, true); updateBtn();
   $('match').hidden = true; $('scanStatus').textContent = 'Reading your symbols…';
   if (plan.url) { URL.revokeObjectURL(plan.url); plan.url = ''; }
+  planMsg('wait');
   worker.postMessage({type: 'scan', dxf: dxf.slice(0)});
 }
 
@@ -119,7 +120,7 @@ function showScan(r) {
     const why = document.createElement('span'); why.className = 'why'; tr.cells[1].append(why);
     const show = document.createElement('button'); show.type = 'button'; show.className = 'show';
     show.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>Show on plan';
-    show.setAttribute('aria-label', 'Show ' + b.name + ' on the plan'); show.disabled = !plan.url;
+    show.setAttribute('aria-label', 'Show ' + b.name + ' on the plan'); show.disabled = !plan.url; show.hidden = $('planState').classList.contains('failed');
     show.onclick = () => openPlan(b); tr.cells[1].append(show);
     const sel = tr.querySelector('select.what'); sel.innerHTML = opts; sel.dataset.name = b.name;
     sel.setAttribute('aria-label', 'What ' + b.name + ' is');
@@ -175,6 +176,18 @@ function showScan(r) {
   $('scanStatus').textContent = `Found ${n} symbol${n === 1 ? '' : 's'} and ${r.layers.length} layer${r.layers.length === 1 ? '' : 's'}` + (std ? ` (${std} already named the tool's way)` : '') +
     (g ? `. ${g} symbol${g === 1 ? ' was' : 's were'} guessed from ${g === 1 ? 'its' : 'their'} name or shape; please check ${g === 1 ? 'it' : 'them'} below.` : '.');
   $('match').hidden = false;
+}
+// what the "Show on plan" buttons are waiting for, said in words
+let planT0 = 0, planTick = 0;
+function planMsg(state, why) {
+  const p = $('planState'); clearInterval(planTick); p.className = 'planstate ' + state;
+  document.querySelectorAll('#blocks .show').forEach(b => { b.disabled = state !== 'ready'; b.hidden = state === 'failed'; });
+  if (state === 'wait') {
+    planT0 = Date.now();
+    p.innerHTML = '<span>Drawing a picture of your plan, so you can see where each symbol is. You can match symbols in the meantime. Large drawings can take a minute or two.</span> <span class="secs" aria-hidden="true"></span>';
+    planTick = setInterval(() => { const s = Math.round((Date.now() - planT0) / 1000); if (s > 3) p.querySelector('.secs').textContent = s + ' s'; }, 1000);
+  } else if (state === 'ready') p.textContent = 'Plan picture ready. Click "Show on plan" under any symbol to see where it is.';
+  else p.textContent = 'The plan picture could not be drawn for this drawing' + (why ? ' (' + why + ')' : '') + ', so "Show on plan" is off. Everything else works as usual.';
 }
 function showRemoved() {
   const gone = [...document.querySelectorAll('#blocks tbody tr[hidden]')], n = gone.length, p = $('removed');
@@ -294,7 +307,7 @@ if ('IntersectionObserver' in window) {
 }
 
 // the worker
-const worker = new Worker('worker.js?v=21');
+const worker = new Worker('worker.js?v=22');
 function updateBtn() { $('make').disabled = !(ready && dxf); if (ready) $('status').textContent = dxf ? 'Ready.' : 'Ready. Choose your drawing in step 1.'; }
 worker.onmessage = (ev) => {
   const m = ev.data;
@@ -303,7 +316,7 @@ worker.onmessage = (ev) => {
   else if (m.type === 'plan') {
     if (plan.url) URL.revokeObjectURL(plan.url);
     plan.url = m.png ? URL.createObjectURL(new Blob([m.png], {type: 'image/png'})) : ''; plan.ext = m.ext;
-    document.querySelectorAll('#blocks .show').forEach(b => { b.disabled = !plan.url; b.title = plan.url ? '' : 'The plan preview could not be drawn'; });
+    planMsg(plan.url ? 'ready' : 'failed', m.text);
   }
   else if (m.type === 'scan-error') $('scanStatus').textContent = 'Could not read the symbols: ' + m.text;
   else if (m.type === 'progress') $('status').textContent = m.text + '…';

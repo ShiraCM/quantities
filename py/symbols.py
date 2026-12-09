@@ -299,28 +299,40 @@ def apply(F, M):
 
 # ------------------------------------------------------------------ a picture of the whole plan, for "Show on plan"
 def render_plan(path, max_px=3200):
-    """PNG of the model space in grey, and the drawing area it covers (x0, y0, x1, y1), so the page can mark symbols on it."""
+    """PNG of the model space in grey, and the drawing area it covers (x0, y0, x1, y1), so the page can mark symbols on it.
+    Lines and shapes only (no text or hatch patterns): about ten times faster than a full rendering, so big drawings work too."""
     import io, ezdxf
+    import numpy as np
+    from ezdxf import disassemble
     import matplotlib; matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from ezdxf import bbox
-    from ezdxf.addons.drawing import RenderContext, Frontend
-    from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
-    from ezdxf.addons.drawing.config import Configuration, ColorPolicy, HatchPolicy, LineweightPolicy, BackgroundPolicy
+    from matplotlib.collections import LineCollection
+    SKIP = {'TEXT', 'MTEXT', 'ATTRIB', 'ATTDEF', 'IMAGE', 'WIPEOUT', 'POINT', 'MLEADER', 'MULTILEADER'}
     doc = ezdxf.readfile(path); m = doc.modelspace()
-    ext = bbox.extents(m, fast=True)
-    if not ext.has_data: return b'', [0, 0, 1, 1]
-    x0, y0, x1, y1 = ext.extmin.x, ext.extmin.y, ext.extmax.x, ext.extmax.y
-    pad = max(x1 - x0, y1 - y0) * 0.02; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
+    segs = []
+    ents = (e for e in disassemble.recursive_decompose(m) if e.dxftype() not in SKIP)
+    for p in disassemble.to_primitives(ents, max_flattening_distance=1):
+        try:
+            if p.is_empty: continue
+            v = [(q.x, q.y) for q in p.vertices()]
+        except Exception: continue
+        if len(v) > 1: segs.append(v)
+    if not segs: return b'', [0, 0, 1, 1]
+    pts = np.concatenate([np.asarray(v, dtype=float) for v in segs])
+    pts = pts[np.isfinite(pts).all(axis=1)]
+    # frame the picture on where the drawing really is: a few stray objects far away would shrink the plan to a speck
+    x0, y0 = pts.min(axis=0); x1, y1 = pts.max(axis=0)
+    if len(pts) > 200:
+        qx0, qy0 = np.percentile(pts, 1, axis=0); qx1, qy1 = np.percentile(pts, 99, axis=0)
+        m = max(qx1 - qx0, qy1 - qy0, 1) * 0.15
+        x0, y0, x1, y1 = max(x0, qx0 - m), max(y0, qy0 - m), min(x1, qx1 + m), min(y1, qy1 + m)
+    pad = max(x1 - x0, y1 - y0, 1) * 0.02; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
     w, h = x1 - x0, y1 - y0
     W = max_px if w >= h else max(400, int(max_px * w / h)); H = max(400, int(W * h / w)) if w >= h else max_px
     dpi = 100
     fig = plt.figure(figsize=(W / dpi, H / dpi), dpi=dpi)
     ax = fig.add_axes([0, 0, 1, 1])
-    cfg = Configuration(color_policy=ColorPolicy.CUSTOM, custom_fg_color='#8f9189', hatch_policy=HatchPolicy.SHOW_OUTLINE,
-                        lineweight_policy=LineweightPolicy.RELATIVE, lineweight_scaling=0.35,
-                        background_policy=BackgroundPolicy.CUSTOM, custom_bg_color='#ffffff')
-    Frontend(RenderContext(doc), MatplotlibBackend(ax), config=cfg).draw_layout(m, finalize=False)
+    ax.add_collection(LineCollection(segs, colors='#8f9189', linewidths=0.55, antialiaseds=True))
     ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect('auto'); ax.axis('off')
     b = io.BytesIO(); fig.savefig(b, format='png', dpi=dpi, facecolor='white'); plt.close(fig)
-    return b.getvalue(), [x0, y0, x1, y1]
+    return b.getvalue(), [float(x0), float(y0), float(x1), float(y1)]
